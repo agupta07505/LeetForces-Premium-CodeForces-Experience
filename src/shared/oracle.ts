@@ -7,7 +7,7 @@ import type {
   UserSettings,
 } from './types';
 import { detectLangFromCFName } from './compilers';
-import { executeTestcases } from './runner';
+import { compareOutputs, executeTestcases } from './runner';
 import type { CfApiSubmission } from './cfApi';
 import { MESSAGE_CHANNEL, type HostToWorkspaceMessage } from './messages';
 
@@ -229,10 +229,180 @@ async function fetchOracleDirect(
   };
 }
 
+export async function saveManualOracle(
+  problemKey: string,
+  lang: SupportedLang,
+  code: string
+): Promise<void> {
+  const oracle: OracleSolution = {
+    problemKey,
+    submissionId: 0,
+    lang,
+    code: code.trim(),
+    author: 'manual',
+    url: `manual:${problemKey}`,
+    fetchedAt: Date.now(),
+  };
+  await saveCachedOracle(oracle);
+  try {
+    await chrome.storage.local.remove(`${ORACLE_OUT_PREFIX}${problemKey}`);
+  } catch {
+    // ignore
+  }
+}
+
+interface MirrorCandidate {
+  url: string;
+  lang: SupportedLang;
+  author: string;
+}
+
+function buildGitHubMirrorCandidates(contestId: string, index: string): MirrorCandidate[] {
+  const id = contestId.trim();
+  const idx = index.trim().toUpperCase();
+  const base = `${id}${idx}`;
+  return [
+    {
+      url: `https://raw.githubusercontent.com/tar3q-az1z/Codeforces-solutions/main/${base}.cpp`,
+      lang: 'cpp',
+      author: 'tar3q-az1z',
+    },
+    {
+      url: `https://raw.githubusercontent.com/tar3q-az1z/Codeforces-solutions/main/${base}.py`,
+      lang: 'python',
+      author: 'tar3q-az1z',
+    },
+    {
+      url: `https://raw.githubusercontent.com/tar3q-az1z/Codeforces-solutions/main/Problem${base}.java`,
+      lang: 'java',
+      author: 'tar3q-az1z',
+    },
+    {
+      url: `https://raw.githubusercontent.com/seikhchilli/codeforces-solution/master/${base}.cpp`,
+      lang: 'cpp',
+      author: 'seikhchilli',
+    },
+    {
+      url: `https://raw.githubusercontent.com/seikhchilli/codeforces-solution/master/${base}.py`,
+      lang: 'python',
+      author: 'seikhchilli',
+    },
+  ];
+}
+
+async function fetchFromRawMirror(cand: MirrorCandidate): Promise<{ cand: MirrorCandidate; code: string } | null> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const res = await fetch(cand.url, { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) return null;
+    const text = (await res.text()).replace(/\r\n/g, '\n').trim();
+    if (text.length < 15) return null;
+    return { cand, code: text };
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function fetchFromKantuniFolder(contestId: string, index: string): Promise<{ cand: MirrorCandidate; code: string } | null> {
+  const folder = `${contestId.trim()}${index.trim().toUpperCase()}`;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/kantuni/Codeforces/contents/${encodeURIComponent(folder)}`,
+      { cache: 'no-store', signal: ctrl.signal }
+    );
+    if (!res.ok) return null;
+    const items = (await res.json()) as Array<{ name: string; download_url?: string }>;
+    if (!Array.isArray(items)) return null;
+    const file = items.find((f) => f.download_url && /\.(cpp|cc|cxx|py|java)$/i.test(f.name));
+    if (!file?.download_url) return null;
+    const lang: SupportedLang = file.name.endsWith('.py')
+      ? 'python'
+      : file.name.endsWith('.java')
+      ? 'java'
+      : 'cpp';
+    const rawRes = await fetch(file.download_url, { cache: 'no-store', signal: ctrl.signal });
+    if (!rawRes.ok) return null;
+    const code = (await rawRes.text()).replace(/\r\n/g, '\n').trim();
+    if (code.length < 15) return null;
+    return {
+      cand: { url: file.download_url, lang, author: 'kantuni' },
+      code,
+    };
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function verifyOracleOnSample(
+  hit: { cand: MirrorCandidate; code: string },
+  problem: ProblemData,
+  settings: UserSettings
+): Promise<boolean> {
+  const sample = problem.samples.find((s) => s.input.trim().length > 0 && s.expectedOutput.trim().length > 0);
+  if (!sample) return true;
+  try {
+    const run = await executeTestcases(
+      hit.cand.lang,
+      hit.code,
+      [{ id: 'verify-sample', name: 'Sample 1', input: sample.input, expectedOutput: sample.expectedOutput, isSample: true }],
+      problem.timeLimitMs,
+      problem.memoryLimitMb,
+      settings
+    );
+    if (run.compileError || run.results.length === 0) return false;
+    const res = run.results[0];
+    if (res.verdict === 'TLE' || res.verdict === 'MLE' || res.verdict === 'RE' || res.verdict === 'ERROR') {
+      return false;
+    }
+    return compareOutputs(sample.expectedOutput, res.actualOutput, settings.compareMode).match;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchOracleFromGitHubMirrors(
+  problem: ProblemData,
+  settings: UserSettings
+): Promise<OracleSolution | null> {
+  if (problem.siteType === 'gym' || problem.siteType === 'acmsguru') return null;
+
+  const mirrorCandidates = buildGitHubMirrorCandidates(problem.contestId, problem.index);
+  const settled = await Promise.all(mirrorCandidates.map((c) => fetchFromRawMirror(c)));
+  const hits = settled.filter((h): h is { cand: MirrorCandidate; code: string } => h !== null);
+
+  if (hits.length === 0) {
+    const kantuniHit = await fetchFromKantuniFolder(problem.contestId, problem.index);
+    if (kantuniHit) hits.push(kantuniHit);
+  }
+
+  for (const hit of hits) {
+    const ok = await verifyOracleOnSample(hit, problem, settings);
+    if (!ok) continue;
+    return {
+      problemKey: problem.key,
+      submissionId: 0,
+      lang: hit.cand.lang,
+      code: hit.code,
+      author: hit.cand.author,
+      url: hit.cand.url,
+      fetchedAt: Date.now(),
+    };
+  }
+  return null;
+}
+
 export async function fetchAcceptedOracle(
   problem: ProblemData,
   localHistory: SubmissionRecord[] = [],
-  hostNonce?: string
+  hostNonce?: string,
+  settings?: UserSettings
 ): Promise<{ oracle: OracleSolution | null; error?: string }> {
   // 1. Reuse user's own local Accepted submission first (instant, 100% private & guaranteed)
   const localAc = localHistory.find(
@@ -256,9 +426,20 @@ export async function fetchAcceptedOracle(
     return { oracle: null, error: 'Reference solutions are not available for acmsguru problems.' };
   }
 
+  // 2. Cached oracle (CF AC, verified GitHub mirror, or user-pasted Reference AC)
   const cached = await loadCachedOracle(problem.key);
   if (cached) return { oracle: cached };
 
+  // 3. Verified public GitHub mirrors via raw.githubusercontent.com (ZERO Cloudflare 403)
+  if (settings) {
+    const ghOracle = await fetchOracleFromGitHubMirrors(problem, settings);
+    if (ghOracle) {
+      await saveCachedOracle(ghOracle);
+      return { oracle: ghOracle };
+    }
+  }
+
+  // 4. Fallback: Codeforces API + same-origin submission source fetch
   let submissions: CfApiSubmission[] = [];
   try {
     const res = await fetchWithTimeout(
@@ -338,7 +519,7 @@ export async function resolveCasesWithOracle(
   }
 
   const cachedOut = await loadOutputCache(problem.key);
-  const { oracle, error } = await fetchAcceptedOracle(problem, localHistory, hostNonce);
+  const { oracle, error } = await fetchAcceptedOracle(problem, localHistory, hostNonce, settings);
 
   const oracleMap: Record<string, OracleSourceMeta> = {};
   const meta: OracleSourceMeta | null = oracle

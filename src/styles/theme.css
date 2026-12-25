@@ -6602,3 +6602,51 @@ html[data-theme='amoled'] .pt-explore-card {
     grid-template-columns: 1fr;
   }
 }
+
+/* Reference AC fallback controls inside ConsolePane */
+.lf-lc-oracle-note-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lf-lc-oracle-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lf-lc-oracle-form {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lf-lc-oracle-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lf-lc-oracle-ta {
+  width: 100%;
+  min-height: 110px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.lf-lc-oracle-ta:focus {
+  border-color: var(--accent);
+}

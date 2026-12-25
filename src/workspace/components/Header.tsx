@@ -32,7 +32,6 @@ interface HeaderProps {
   onToggleTimer: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
-  onOpenFullSettings: (section?: string) => void;
   onOpenNotes: () => void;
   onOpenSubmissions: () => void;
   onOpenShortcuts: () => void;
@@ -75,7 +74,6 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTimer,
   onToggleTheme,
   onOpenSettings,
-  onOpenFullSettings,
   onOpenNotes,
   onOpenSubmissions,
   onOpenShortcuts,
@@ -208,8 +206,6 @@ export const Header: React.FC<HeaderProps> = ({
           onToggleTheme={onToggleTheme}
           onOpenNotes={onOpenNotes}
           onOpenSubmissions={onOpenSubmissions}
-          onOpenEditorSettings={onOpenSettings}
-          onOpenFullSettings={onOpenFullSettings}
           onOpenShortcuts={onOpenShortcuts}
           onNavigateUrl={onNavigateUrl}
           onCloseOverlay={onCloseOverlay}

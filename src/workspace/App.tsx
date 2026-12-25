@@ -100,7 +100,7 @@ import {
   formatMemory,
   formatTime,
 } from '../shared/runner';
-import { resolveCasesWithOracle } from '../shared/oracle';
+import { resolveCasesWithOracle, saveManualOracle } from '../shared/oracle';
 import {
   getAdjacentProblems,
   loadCachedProblemList,
@@ -1647,11 +1647,6 @@ export const App: React.FC = () => {
         onToggleTimer={handleToggleTimer}
         onToggleTheme={() => updateSettings({ theme: settings.theme === 'amoled' ? 'light' : 'amoled' })}
         onOpenSettings={() => setShowSettings(true)}
-        onOpenFullSettings={(section) => {
-          chrome.runtime.sendMessage(
-            section ? { type: 'OPEN_SETTINGS_PAGE', section } : { type: 'OPEN_SETTINGS_PAGE' }
-          );
-        }}
         onOpenNotes={() => {
           if (settings.hideProblemPane) updateSettings({ hideProblemPane: false });
           setLeftTab('notes');
@@ -1848,6 +1843,16 @@ export const App: React.FC = () => {
             runStatusText={runStatusText}
             runResult={runResult}
             runError={runError}
+            cfSubmissionsUrl={
+              problem.siteType === 'gym'
+                ? `https://codeforces.com/gym/${problem.contestId}/status`
+                : `https://codeforces.com/problemset/status/${problem.contestId}/problem/${problem.index}`
+            }
+            onSaveManualOracle={async (lang, code) => {
+              await saveManualOracle(problem.key, lang, code);
+              pushToast('Saved reference AC solution. Re-running testcases…', 'ok');
+              handleRunAll();
+            }}
           />
         </div>
       </main>

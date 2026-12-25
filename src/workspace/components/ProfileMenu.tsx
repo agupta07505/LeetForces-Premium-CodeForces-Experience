@@ -4,15 +4,12 @@ import {
   Contrast,
   ExternalLink,
   Flame,
-  GitBranch,
   History,
   Keyboard,
   ListChecks,
   LogIn,
   NotebookPen,
   PieChart,
-  Settings,
-  SlidersHorizontal,
   Trophy,
   User,
 } from 'lucide-react';
@@ -54,8 +51,6 @@ export interface ProfileMenuProps {
   onToggleTheme: () => void;
   onOpenNotes?: () => void;
   onOpenSubmissions?: () => void;
-  onOpenEditorSettings?: () => void;
-  onOpenFullSettings: (section?: string) => void;
   onOpenShortcuts?: () => void;
   onNavigateUrl: (url: string) => void;
   onCloseOverlay: () => void;
@@ -167,8 +162,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   onToggleTheme,
   onOpenNotes,
   onOpenSubmissions,
-  onOpenEditorSettings,
-  onOpenFullSettings,
   onOpenShortcuts,
   onNavigateUrl,
   onCloseOverlay,
@@ -422,38 +415,6 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           </div>
 
           <div className="lf-pm-list">
-            {onOpenEditorSettings && (
-              <button
-                type="button"
-                className="lf-pm-row"
-                onClick={() => closeAnd(onOpenEditorSettings)}
-                role="menuitem"
-              >
-                <SlidersHorizontal size={16} className="lf-pm-row-ico" />
-                <span className="lf-pm-row-lbl">Editor Settings</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="lf-pm-row"
-              onClick={() => closeAnd(() => onOpenFullSettings())}
-              role="menuitem"
-            >
-              <Settings size={16} className="lf-pm-row-ico" />
-              <span className="lf-pm-row-lbl">{onOpenEditorSettings ? 'All Settings' : 'Settings'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="lf-pm-row"
-              onClick={() => closeAnd(() => onOpenFullSettings('github'))}
-              role="menuitem"
-            >
-              <GitBranch size={16} className="lf-pm-row-ico" />
-              <span className="lf-pm-row-lbl">GitHub Auto-Save</span>
-            </button>
-
             {onOpenShortcuts && (
               <button
                 type="button"

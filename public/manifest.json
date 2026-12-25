@@ -39,7 +39,8 @@
     "http://localhost/*",
     "https://godbolt.org/*",
     "https://wandbox.org/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*"
   ],
   "content_scripts": [
     {

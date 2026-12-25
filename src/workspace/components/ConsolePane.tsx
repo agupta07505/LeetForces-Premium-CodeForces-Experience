@@ -14,6 +14,7 @@ import {
 import type {
   JavaSignature,
   RunBatchResult,
+  SupportedLang,
   TestCase,
   TestCaseResult,
 } from '../../shared/types';
@@ -40,6 +41,8 @@ interface ConsolePaneProps {
   runStatusText?: string;
   runResult: RunBatchResult | null;
   runError: string;
+  cfSubmissionsUrl?: string;
+  onSaveManualOracle?: (lang: SupportedLang, code: string) => Promise<void>;
 }
 
 interface ParsedParamField {
@@ -240,10 +243,15 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
   runStatusText,
   runResult,
   runError,
+  cfSubmissionsUrl,
+  onSaveManualOracle,
 }) => {
   const [resultCaseIdx, setResultCaseIdx] = useState(0);
   const [sourceMode, setSourceMode] = useState(false);
   const [sourceDraft, setSourceDraft] = useState('');
+  const [showRefForm, setShowRefForm] = useState(false);
+  const [refLang, setRefLang] = useState<SupportedLang>('cpp');
+  const [refCode, setRefCode] = useState('');
   const [expanded, setExpanded] = useState(false);
   const gutterRef = useRef<HTMLDivElement | null>(null);
 
@@ -572,7 +580,66 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
                     <div className="lf-lc-fields">
                       {runResult.oracleError && activeResult.noExpected && (
                         <div className="lf-lc-oracle-note">
-                          Expected output unavailable: {runResult.oracleError}
+                          <div className="lf-lc-oracle-note-top">
+                            <span>Expected output unavailable: {runResult.oracleError}</span>
+                            <div className="lf-lc-oracle-actions">
+                              {onSaveManualOracle && (
+                                <button
+                                  type="button"
+                                  className="lf-btn lf-btn-sm"
+                                  onClick={() => setShowRefForm((v) => !v)}
+                                >
+                                  {showRefForm ? 'Cancel' : 'Set Reference AC'}
+                                </button>
+                              )}
+                              {cfSubmissionsUrl && (
+                                <a
+                                  className="lf-btn lf-btn-sm"
+                                  href={cfSubmissionsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <span>CF Submissions</span>
+                                  <ExternalLink size={10} />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                          {showRefForm && onSaveManualOracle && (
+                            <div className="lf-lc-oracle-form">
+                              <div className="lf-lc-oracle-form-row">
+                                <select
+                                  className="lf-select"
+                                  value={refLang}
+                                  onChange={(e) => setRefLang(e.target.value as SupportedLang)}
+                                >
+                                  <option value="cpp">C++</option>
+                                  <option value="python">Python 3</option>
+                                  <option value="java">Java</option>
+                                  <option value="javascript">JavaScript</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  className="lf-btn lf-btn-sm lf-btn-primary"
+                                  disabled={refCode.trim().length < 15 || isRunning}
+                                  onClick={async () => {
+                                    await onSaveManualOracle(refLang, refCode);
+                                    setShowRefForm(false);
+                                    setRefCode('');
+                                  }}
+                                >
+                                  Save &amp; Re-run
+                                </button>
+                              </div>
+                              <textarea
+                                className="lf-lc-oracle-ta"
+                                placeholder="Paste any accepted solution for this problem (saved locally for 7 days)…"
+                                value={refCode}
+                                onChange={(e) => setRefCode(e.target.value)}
+                                spellCheck={false}
+                              />
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -623,16 +690,31 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
                           <div className="lf-lc-sec-label-row">
                             <span className="lf-lc-sec-label">Expected</span>
                             {activeResult.oracleSource && (
-                              <a
-                                className="lf-lc-oracle-link"
-                                href={activeResult.oracleSource.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Verified using an accepted Codeforces submission"
-                              >
-                                <span>CF AC #{activeResult.oracleSource.submissionId}</span>
-                                <ExternalLink size={10} />
-                              </a>
+                              activeResult.oracleSource.url.startsWith('manual:') ? (
+                                <span
+                                  className="lf-lc-oracle-link"
+                                  title="Verified using your saved reference AC solution"
+                                >
+                                  Reference AC
+                                </span>
+                              ) : (
+                                <a
+                                  className="lf-lc-oracle-link"
+                                  href={activeResult.oracleSource.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Verified using an accepted solution"
+                                >
+                                  <span>
+                                    {activeResult.oracleSource.submissionId > 0
+                                      ? `CF AC #${activeResult.oracleSource.submissionId}`
+                                      : activeResult.oracleSource.url.includes('github')
+                                      ? `GitHub AC${activeResult.oracleSource.author ? ` · ${activeResult.oracleSource.author}` : ''}`
+                                      : 'Reference AC'}
+                                  </span>
+                                  <ExternalLink size={10} />
+                                </a>
+                              )
                             )}
                           </div>
                           <pre className="lf-lc-box">

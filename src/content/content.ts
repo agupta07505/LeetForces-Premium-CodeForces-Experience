@@ -671,10 +671,8 @@ function initLeetForcesHost() {
         try {
           const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
           if (res.status === 403 || res.status === 429) {
-            return {
-              oracle: null,
-              error: `Codeforces returned HTTP ${res.status} on submission page (verification required).`,
-            };
+            lastStatus = `HTTP ${res.status} (verification required)`;
+            continue;
           }
           if (!res.ok) {
             lastStatus = `HTTP ${res.status}`;

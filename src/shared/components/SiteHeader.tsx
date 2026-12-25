@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Search, Settings } from 'lucide-react';
 import type { AppTheme } from '../types';
 import { ProfileMenu } from '../../workspace/components/ProfileMenu';
 
@@ -41,7 +41,6 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   theme,
   userHandle,
   isEmbedded,
-  showOriginalCF = true,
   originalUrl,
   onNavigate,
   onToggleTheme,
@@ -137,35 +136,12 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             <Settings size={15} />
           </button>
 
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            onClick={onToggleTheme}
-            title={`Switch to ${theme === 'amoled' ? 'Light' : 'AMOLED Dark'} mode`}
-            aria-label="Toggle theme"
-          >
-            {theme === 'amoled' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-
-          {isEmbedded && showOriginalCF && (
-            <button
-              type="button"
-              className="lf-btn lf-btn-sm lf-site-orig-btn"
-              onClick={onCloseOverlay}
-              title="Switch back to original Codeforces page"
-            >
-              <ExternalLink size={12} />
-              <span className="lf-hide-mobile">Original CF</span>
-            </button>
-          )}
-
           <ProfileMenu
             userHandle={userHandle}
             theme={theme}
             isEmbedded={isEmbedded}
             problemUrl={originalUrl}
             onToggleTheme={onToggleTheme}
-            onOpenFullSettings={handleOpenSettings}
             onNavigateUrl={onNavigate}
             onCloseOverlay={onCloseOverlay}
           />
