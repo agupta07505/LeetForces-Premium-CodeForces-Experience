@@ -13,6 +13,9 @@ import { ContestStandingsView } from './views/ContestStandingsView';
 import { RatingsView } from './views/RatingsView';
 import { SubmissionsView } from './views/SubmissionsView';
 import { GymsView } from './views/GymsView';
+import { CalendarView } from './views/CalendarView';
+import { CatalogEduGroupsView } from './views/CatalogEduGroupsView';
+import { DocsView } from './views/DocsView';
 
 export const PortalApp: React.FC = () => {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -105,7 +108,13 @@ export const PortalApp: React.FC = () => {
         return 'submissions';
       case 'contest':
       case 'standings':
-        return 'contests';
+        return route.siteType === 'gym' ? 'gyms' : 'contests';
+      case 'calendar':
+      case 'catalog':
+      case 'edu':
+      case 'groups':
+      case 'docs':
+        return 'none';
       default:
         return 'none';
     }
@@ -141,6 +150,7 @@ export const PortalApp: React.FC = () => {
         {route.kind === 'contest' && (
           <ContestDashboardView
             contestId={route.contestId}
+            siteType={route.siteType}
             scrapedTitle={domPayload?.contestTitle}
             scrapedPhaseText={domPayload?.contestPhaseText}
             scrapedMaterials={domPayload?.contestMaterials}
@@ -153,6 +163,7 @@ export const PortalApp: React.FC = () => {
         {route.kind === 'standings' && (
           <ContestStandingsView
             contestId={route.contestId}
+            siteType={route.siteType}
             userHandle={effectiveHandle}
             onNavigate={navigate}
           />
@@ -165,6 +176,7 @@ export const PortalApp: React.FC = () => {
         {route.kind === 'submissions' && (
           <SubmissionsView
             scope={route.scope}
+            siteType={route.siteType}
             contestId={route.contestId}
             routeHandle={route.handle}
             userHandle={effectiveHandle}
@@ -174,6 +186,29 @@ export const PortalApp: React.FC = () => {
 
         {route.kind === 'gyms' && (
           <GymsView onNavigate={navigate} />
+        )}
+
+        {route.kind === 'calendar' && (
+          <CalendarView onNavigate={navigate} />
+        )}
+
+        {(route.kind === 'catalog' || route.kind === 'edu' || route.kind === 'groups') && (
+          <CatalogEduGroupsView
+            kind={route.kind}
+            sections={domPayload?.catalogSections}
+            cards={route.kind === 'edu' ? domPayload?.eduCards : domPayload?.groupCards}
+            onNavigate={navigate}
+          />
+        )}
+
+        {route.kind === 'docs' && (
+          <DocsView
+            section={route.section}
+            title={domPayload?.pageTitle}
+            docHtml={domPayload?.docHtml}
+            docToc={domPayload?.docToc}
+            onNavigate={navigate}
+          />
         )}
       </div>
     </div>

@@ -8,8 +8,10 @@ import {
   parsePortalRoute,
   type PortalDomPayload,
   type ScrapedBlogEntry,
+  type ScrapedCardItem,
   type ScrapedContestMaterial,
   type ScrapedContestProblemMeta,
+  type ScrapedSectionGroup,
 } from '../shared/portalApi';
 
 (() => {
@@ -140,6 +142,137 @@ import {
     return { contestTitle, contestPhaseText, contestProblems, contestMaterials };
   }
 
+  function sanitizeHtml(el: Element): string {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('script, style, iframe, object, embed, form, input, button').forEach((n) => n.remove());
+    clone.querySelectorAll('*').forEach((node) => {
+      for (const attr of Array.from(node.attributes)) {
+        if (/^on/i.test(attr.name) || (attr.name === 'href' && /^\s*javascript:/i.test(attr.value))) {
+          node.removeAttribute(attr.name);
+        }
+      }
+      if (node.tagName === 'A') {
+        const href = node.getAttribute('href');
+        if (href && !href.startsWith('http') && !href.startsWith('#')) {
+          node.setAttribute('href', absUrl(href));
+        }
+      } else if (node.tagName === 'IMG') {
+        const src = node.getAttribute('src');
+        if (src && !src.startsWith('http') && !src.startsWith('data:')) {
+          node.setAttribute('src', absUrl(src));
+        }
+      }
+    });
+    return clone.innerHTML;
+  }
+
+  function extractDocsDom(): Partial<PortalDomPayload> {
+    const content =
+      document.querySelector<HTMLElement>('#pageContent .ttypography') ||
+      document.querySelector<HTMLElement>('#pageContent .api-help') ||
+      document.querySelector<HTMLElement>('#pageContent');
+    if (!content) return {};
+
+    const clone = content.cloneNode(true) as HTMLElement;
+    const pageTitle =
+      clone.querySelector('h1, h2, .caption')?.textContent?.trim() ||
+      document.title.replace(/\s*-\s*Codeforces\s*$/i, '').trim() ||
+      undefined;
+
+    const docToc: Array<{ id: string; text: string }> = [];
+    let headingIdx = 0;
+    clone.querySelectorAll('h2, h3, h4').forEach((h) => {
+      const text = (h.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text || text.length > 80) return;
+      const id = h.id || `lf-doc-h-${headingIdx++}`;
+      h.id = id;
+      if (docToc.length < 40) docToc.push({ id, text });
+    });
+
+    return {
+      pageTitle,
+      docHtml: sanitizeHtml(clone),
+      docToc,
+    };
+  }
+
+  function extractCatalogDom(): ScrapedSectionGroup[] {
+    const groups: ScrapedSectionGroup[] = [];
+    const seen = new Set<string>();
+    const containers = Array.from(
+      document.querySelectorAll<HTMLElement>('#pageContent .catalog, #pageContent .roundbox, #pageContent .ttypography')
+    );
+    const root = containers[0] || document.querySelector('#pageContent');
+    if (!root) return groups;
+
+    const headings = Array.from(root.querySelectorAll<HTMLElement>('h2, h3, .caption, .catalog-category-title'));
+    for (const h of headings) {
+      const title = (h.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!title || seen.has(title)) continue;
+      seen.add(title);
+      const listEl = h.nextElementSibling || h.parentElement?.querySelector('ul, .catalog-entries');
+      if (!listEl) continue;
+      const items = Array.from(listEl.querySelectorAll<HTMLAnchorElement>('a[href]'))
+        .map((a) => ({
+          title: (a.textContent || '').replace(/\s+/g, ' ').trim(),
+          url: absUrl(a.getAttribute('href')),
+        }))
+        .filter((i) => i.title.length > 1 && !/javascript:/i.test(i.url))
+        .slice(0, 20);
+      if (items.length > 0) groups.push({ title, items });
+    }
+
+    if (groups.length === 0) {
+      const allLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href^="/blog/entry/"], a[href^="/catalog/"]'))
+        .map((a) => ({
+          title: (a.textContent || '').replace(/\s+/g, ' ').trim(),
+          url: absUrl(a.getAttribute('href')),
+        }))
+        .filter((i) => i.title.length > 2)
+        .slice(0, 40);
+      if (allLinks.length > 0) {
+        groups.push({ title: 'Featured Topics & Guides', items: allLinks });
+      }
+    }
+    return groups;
+  }
+
+  function extractEduOrGroupCards(mode: 'edu' | 'groups'): ScrapedCardItem[] {
+    const cards: ScrapedCardItem[] = [];
+    const seen = new Set<string>();
+    const selector =
+      mode === 'edu'
+        ? '#pageContent .course-card, #pageContent .eduCourse, #pageContent table tr, #pageContent .roundbox'
+        : '#pageContent table.groupsTable tr, #pageContent table.rtable tr, #pageContent .datatable tr';
+    const els = Array.from(document.querySelectorAll<HTMLElement>(selector));
+    for (const el of els) {
+      const link = el.querySelector<HTMLAnchorElement>(
+        mode === 'edu'
+          ? 'a[href*="/edu/course/"]'
+          : 'a[href^="/group/"]'
+      );
+      if (!link) continue;
+      const url = absUrl(link.getAttribute('href'));
+      if (seen.has(url)) continue;
+      const title = (link.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!title || title.length < 2) continue;
+      seen.add(url);
+      const desc = (el.querySelector<HTMLElement>('p, .description, .notice, td:nth-child(2)')?.textContent || '')
+        .replace(title, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 140);
+      cards.push({
+        title,
+        description: desc,
+        url,
+        badge: mode === 'edu' ? 'ITMO Course' : 'Group',
+      });
+      if (cards.length >= 40) break;
+    }
+    return cards;
+  }
+
   function buildPayload(): PortalDomPayload {
     const base: PortalDomPayload = {
       userHandle: extractUserHandle(),
@@ -149,6 +282,14 @@ import {
       base.blogEntries = extractBlogEntries();
     } else if (activeRoute.kind === 'contest') {
       Object.assign(base, extractContestDom());
+    } else if (activeRoute.kind === 'docs') {
+      Object.assign(base, extractDocsDom());
+    } else if (activeRoute.kind === 'catalog') {
+      base.catalogSections = extractCatalogDom();
+    } else if (activeRoute.kind === 'edu') {
+      base.eduCards = extractEduOrGroupCards('edu');
+    } else if (activeRoute.kind === 'groups') {
+      base.groupCards = extractEduOrGroupCards('groups');
     }
     return base;
   }

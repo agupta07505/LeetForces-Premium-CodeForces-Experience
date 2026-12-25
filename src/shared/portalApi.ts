@@ -3,9 +3,14 @@ export type PortalRoute =
   | { kind: 'discuss'; mode: 'top' | 'recent' }
   | { kind: 'ratings' }
   | { kind: 'gyms' }
-  | { kind: 'submissions'; scope: 'global' | 'user' | 'contest' | 'contest-my'; contestId?: number; handle?: string }
-  | { kind: 'contest'; contestId: number }
-  | { kind: 'standings'; contestId: number };
+  | { kind: 'calendar' }
+  | { kind: 'catalog' }
+  | { kind: 'edu' }
+  | { kind: 'groups' }
+  | { kind: 'docs'; section: 'api' | 'help' }
+  | { kind: 'submissions'; scope: 'global' | 'user' | 'contest' | 'contest-my'; siteType?: 'contest' | 'gym'; contestId?: number; handle?: string }
+  | { kind: 'contest'; siteType: 'contest' | 'gym'; contestId: number }
+  | { kind: 'standings'; siteType: 'contest' | 'gym'; contestId: number };
 
 export interface ScrapedBlogEntry {
   id: string;
@@ -33,14 +38,33 @@ export interface ScrapedContestProblemMeta {
   url: string;
 }
 
+export interface ScrapedCardItem {
+  title: string;
+  description: string;
+  url: string;
+  meta?: string;
+  badge?: string;
+}
+
+export interface ScrapedSectionGroup {
+  title: string;
+  items: Array<{ title: string; url: string; meta?: string }>;
+}
+
 export interface PortalDomPayload {
   userHandle: string | null;
   pathname: string;
+  pageTitle?: string;
   blogEntries?: ScrapedBlogEntry[];
   contestTitle?: string;
   contestPhaseText?: string;
   contestMaterials?: ScrapedContestMaterial[];
   contestProblems?: ScrapedContestProblemMeta[];
+  catalogSections?: ScrapedSectionGroup[];
+  eduCards?: ScrapedCardItem[];
+  groupCards?: ScrapedCardItem[];
+  docHtml?: string;
+  docToc?: Array<{ id: string; text: string }>;
 }
 
 export interface CfRecentAction {
@@ -163,6 +187,12 @@ export function parsePortalRoute(pathname: string): PortalRoute | null {
   if (path === '/recent-actions') return { kind: 'discuss', mode: 'recent' };
   if (path === '/ratings' || /^\/ratings\/page\/\d+$/.test(path)) return { kind: 'ratings' };
   if (path === '/gyms' || /^\/gyms\/page\/\d+$/.test(path)) return { kind: 'gyms' };
+  if (path === '/calendar') return { kind: 'calendar' };
+  if (path === '/catalog' || /^\/catalog\//.test(path)) return { kind: 'catalog' };
+  if (path === '/edu' || path === '/edu/courses') return { kind: 'edu' };
+  if (path === '/groups' || path === '/groups/my' || path === '/groups/all') return { kind: 'groups' };
+  if (path === '/apiHelp' || /^\/apiHelp\//.test(path)) return { kind: 'docs', section: 'api' };
+  if (path === '/help' || /^\/help\//.test(path)) return { kind: 'docs', section: 'help' };
   if (path === '/problemset/status' || /^\/problemset\/status\/page\/\d+$/.test(path)) {
     return { kind: 'submissions', scope: 'global' };
   }
@@ -170,21 +200,39 @@ export function parsePortalRoute(pathname: string): PortalRoute | null {
   if (subMatch) {
     return { kind: 'submissions', scope: 'user', handle: decodeURIComponent(subMatch[1]) };
   }
-  const cStatus = path.match(/^\/contest\/(\d+)\/status(?:\/page\/\d+)?$/);
-  if (cStatus) {
-    return { kind: 'submissions', scope: 'contest', contestId: Number(cStatus[1]) };
+  const cgStatus = path.match(/^\/(contest|gym)\/(\d+)\/status(?:\/page\/\d+)?$/);
+  if (cgStatus) {
+    return {
+      kind: 'submissions',
+      scope: 'contest',
+      siteType: cgStatus[1] as 'contest' | 'gym',
+      contestId: Number(cgStatus[2]),
+    };
   }
-  const cMy = path.match(/^\/contest\/(\d+)\/my$/);
-  if (cMy) {
-    return { kind: 'submissions', scope: 'contest-my', contestId: Number(cMy[1]) };
+  const cgMy = path.match(/^\/(contest|gym)\/(\d+)\/my$/);
+  if (cgMy) {
+    return {
+      kind: 'submissions',
+      scope: 'contest-my',
+      siteType: cgMy[1] as 'contest' | 'gym',
+      contestId: Number(cgMy[2]),
+    };
   }
-  const cStandings = path.match(/^\/contest\/(\d+)\/standings(?:\/page\/\d+)?$/);
-  if (cStandings) {
-    return { kind: 'standings', contestId: Number(cStandings[1]) };
+  const cgStandings = path.match(/^\/(contest|gym)\/(\d+)\/standings(?:\/page\/\d+)?$/);
+  if (cgStandings) {
+    return {
+      kind: 'standings',
+      siteType: cgStandings[1] as 'contest' | 'gym',
+      contestId: Number(cgStandings[2]),
+    };
   }
-  const cDash = path.match(/^\/contest\/(\d+)$/);
-  if (cDash) {
-    return { kind: 'contest', contestId: Number(cDash[1]) };
+  const cgDash = path.match(/^\/(contest|gym)\/(\d+)$/);
+  if (cgDash) {
+    return {
+      kind: 'contest',
+      siteType: cgDash[1] as 'contest' | 'gym',
+      contestId: Number(cgDash[2]),
+    };
   }
   return null;
 }

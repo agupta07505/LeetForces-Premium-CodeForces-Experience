@@ -27,6 +27,7 @@ import { loadSolveStatusMap, type ProblemSolveStatus } from '../../shared/proble
 
 interface ContestDashboardViewProps {
   contestId: number;
+  siteType?: 'contest' | 'gym';
   scrapedTitle?: string;
   scrapedPhaseText?: string;
   scrapedMaterials?: ScrapedContestMaterial[];
@@ -37,6 +38,7 @@ interface ContestDashboardViewProps {
 
 export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
   contestId,
+  siteType = 'contest',
   scrapedTitle,
   scrapedPhaseText,
   scrapedMaterials,
@@ -44,6 +46,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
   userHandle,
   onNavigate,
 }) => {
+  const basePath = `https://codeforces.com/${siteType}/${contestId}`;
   const [data, setData] = useState<CfStandingsData | null>(null);
   const [statusMap, setStatusMap] = useState<Record<string, ProblemSolveStatus>>({});
   const [loading, setLoading] = useState(true);
@@ -106,7 +109,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
           points: p.points ?? null,
           limits: sc?.limits || '',
           solvedCount: sc?.solvedCount ?? null,
-          url: `https://codeforces.com/contest/${contestId}/problem/${p.index}`,
+          url: `${basePath}/problem/${p.index}`,
         };
       });
     }
@@ -119,7 +122,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
       solvedCount: sc.solvedCount,
       url: sc.url,
     }));
-  }, [contestId, data?.problems, scrapedProblems]);
+  }, [basePath, data?.problems, scrapedProblems]);
 
   const solvedCount = problems.filter((p) => statusMap[`${contestId}:${p.index.toUpperCase()}`] === 'ac').length;
 
@@ -166,7 +169,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
               <button
                 type="button"
                 className="pt-btn-primary"
-                onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/standings`)}
+                onClick={() => onNavigate(`${basePath}/standings`)}
               >
                 <Trophy size={14} />
                 <span>Standings</span>
@@ -175,9 +178,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
             <button
               type="button"
               className="lf-btn lf-btn-sm"
-              onClick={() =>
-                onNavigate(`https://codeforces.com/contest/${contestId}/virtual`)
-              }
+              onClick={() => onNavigate(`${basePath}/virtual`)}
             >
               <Play size={13} />
               <span>Virtual</span>
@@ -192,31 +193,33 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/my`)}
+          onClick={() => onNavigate(`${basePath}/my`)}
         >
           My Submissions
         </button>
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/status`)}
+          onClick={() => onNavigate(`${basePath}/status`)}
         >
           Status
         </button>
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/standings`)}
+          onClick={() => onNavigate(`${basePath}/standings`)}
         >
           Standings
         </button>
-        <button
-          type="button"
-          className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/hacks`)}
-        >
-          Hacks
-        </button>
+        {siteType === 'contest' && (
+          <button
+            type="button"
+            className="pt-subnav-item"
+            onClick={() => onNavigate(`${basePath}/hacks`)}
+          >
+            Hacks
+          </button>
+        )}
       </nav>
 
       <div className="pt-two-col">
@@ -326,7 +329,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
               <button
                 type="button"
                 className="pt-mat-row"
-                onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/standings`)}
+                onClick={() => onNavigate(`${basePath}/standings`)}
               >
                 <span>Final Standings</span>
                 <ChevronRight size={13} />
@@ -334,7 +337,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
               <button
                 type="button"
                 className="pt-mat-row"
-                onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/problems`)}
+                onClick={() => onNavigate(`${basePath}/problems`)}
               >
                 <span>Printable Statements</span>
                 <ExternalLink size={12} />
@@ -342,7 +345,7 @@ export const ContestDashboardView: React.FC<ContestDashboardViewProps> = ({
               <button
                 type="button"
                 className="pt-mat-row"
-                onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/submit`)}
+                onClick={() => onNavigate(`${basePath}/submit`)}
               >
                 <span>Classic Submit Page</span>
                 <ExternalLink size={12} />

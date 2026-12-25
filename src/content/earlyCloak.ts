@@ -13,14 +13,26 @@
     /^\/ratings\/page\/\d+$/.test(path) ||
     path === '/gyms' ||
     /^\/gyms\/page\/\d+$/.test(path) ||
+    path === '/calendar' ||
+    path === '/catalog' ||
+    /^\/catalog\//.test(path) ||
+    path === '/edu' ||
+    path === '/edu/courses' ||
+    path === '/groups' ||
+    path === '/groups/my' ||
+    path === '/groups/all' ||
+    path === '/apiHelp' ||
+    /^\/apiHelp\//.test(path) ||
+    path === '/help' ||
+    /^\/help\//.test(path) ||
     path === '/problemset' ||
     /^\/problemset\/page\/\d+$/.test(path) ||
     path === '/problemset/status' ||
     /^\/problemset\/status\/page\/\d+$/.test(path) ||
     /^\/submissions\/[^/]+(?:\/page\/\d+)?$/.test(path) ||
-    /^\/contest\/\d+$/.test(path) ||
-    /^\/contest\/\d+\/(?:standings|status)(?:\/page\/\d+)?$/.test(path) ||
-    /^\/contest\/\d+\/my$/.test(path) ||
+    /^\/(?:contest|gym)\/\d+$/.test(path) ||
+    /^\/(?:contest|gym)\/\d+\/(?:standings|status)(?:\/page\/\d+)?$/.test(path) ||
+    /^\/(?:contest|gym)\/\d+\/my$/.test(path) ||
     /^\/problemset\/problem\//.test(path) ||
     /^\/contest\/[^/]+\/problem\//.test(path) ||
     /^\/gym\/[^/]+\/problem\//.test(path) ||

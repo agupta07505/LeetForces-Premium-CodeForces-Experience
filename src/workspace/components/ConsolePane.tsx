@@ -1,15 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
+  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronUp,
+  Clock,
   Code2,
   ExternalLink,
   Maximize2,
   Minimize2,
+  Minus,
   Plus,
   Terminal,
   X,
+  XCircle,
 } from 'lucide-react';
 import type {
   JavaSignature,
@@ -219,9 +224,32 @@ function renderDiffText(text: string, other: string, cls: string): React.ReactNo
 
 function renderCaseIcon(r?: TestCaseResult) {
   if (!r) return null;
-  if (r.noExpected) return <span className="lf-case-dot neutral" />;
-  if (r.passed) return <span className="lf-lc-res-ico pass">✓</span>;
-  return <span className="lf-lc-res-ico fail">×</span>;
+  if (r.noExpected) {
+    return (
+      <span className="lf-lc-res-ico neutral" aria-label="Not verified">
+        <Minus size={10} strokeWidth={3} />
+      </span>
+    );
+  }
+  if (r.verdict === 'TLE' || r.verdict === 'MLE') {
+    return (
+      <span className="lf-lc-res-ico warn" aria-label={r.verdict}>
+        <Clock size={10} strokeWidth={2.75} />
+      </span>
+    );
+  }
+  if (r.passed) {
+    return (
+      <span className="lf-lc-res-ico pass" aria-label="Accepted">
+        <Check size={10} strokeWidth={3.25} />
+      </span>
+    );
+  }
+  return (
+    <span className="lf-lc-res-ico fail" aria-label="Wrong Answer">
+      <X size={10} strokeWidth={3.25} />
+    </span>
+  );
 }
 
 export const ConsolePane: React.FC<ConsolePaneProps> = ({
@@ -532,8 +560,17 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
           {!isRunning && runResult && headline && (
             <>
               <div className="lf-result-summary lf-lc-result-head">
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap' }}>
-                  <span className={`lf-lc-verdict ${headline.cls}`}>{headline.label}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <span className={`lf-lc-verdict ${headline.cls}`}>
+                    {headline.cls === 'pass' ? (
+                      <CheckCircle2 size={18} strokeWidth={2.4} />
+                    ) : headline.cls === 'fail' ? (
+                      <XCircle size={18} strokeWidth={2.4} />
+                    ) : headline.cls === 'warn' ? (
+                      <Clock size={18} strokeWidth={2.4} />
+                    ) : null}
+                    <span>{headline.label}</span>
+                  </span>
                   {!runResult.compileError && (
                     <span className="lf-lc-runtime">
                       Runtime: <strong>{formatTime(runResult.maxTimeMs)}</strong>

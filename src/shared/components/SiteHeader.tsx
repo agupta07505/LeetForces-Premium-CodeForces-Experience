@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Search, Settings } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Calendar, ChevronDown, Code2, GraduationCap, HelpCircle, Search, Settings, Users } from 'lucide-react';
 import type { AppTheme } from '../types';
 import { ProfileMenu } from '../../workspace/components/ProfileMenu';
 
@@ -36,6 +36,15 @@ const NAV_ITEMS: Array<{ key: NavSection; label: string; url: string }> = [
   { key: 'discuss', label: 'Discuss', url: 'https://codeforces.com/top' },
 ];
 
+const MORE_ITEMS = [
+  { label: 'Catalog', desc: 'Study guides & topics', url: 'https://codeforces.com/catalog', icon: BookOpen },
+  { label: 'Edu Courses', desc: 'ITMO Academy lessons', url: 'https://codeforces.com/edu/courses', icon: GraduationCap },
+  { label: 'Groups', desc: 'Teams & private sets', url: 'https://codeforces.com/groups', icon: Users },
+  { label: 'Calendar', desc: 'Monthly contest schedule', url: 'https://codeforces.com/calendar', icon: Calendar },
+  { label: 'API Docs', desc: 'REST API reference', url: 'https://codeforces.com/apiHelp', icon: Code2 },
+  { label: 'Help', desc: 'Rules & FAQ', url: 'https://codeforces.com/help', icon: HelpCircle },
+];
+
 export const SiteHeader: React.FC<SiteHeaderProps> = ({
   active,
   theme,
@@ -47,6 +56,17 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   onCloseOverlay,
 }) => {
   const [jump, setJump] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (ev: MouseEvent) => {
+      if (!moreRef.current?.contains(ev.target as Node)) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [moreOpen]);
 
   const handleOpenSettings = (section?: string) => {
     try {
@@ -111,6 +131,42 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                 {item.label}
               </a>
             ))}
+            <div className="lf-site-more-wrap" ref={moreRef}>
+              <button
+                type="button"
+                className={`lf-site-nav-item lf-site-more-btn${moreOpen ? ' open' : ''}`}
+                onClick={() => setMoreOpen((v) => !v)}
+                aria-expanded={moreOpen}
+              >
+                <span>More</span>
+                <ChevronDown size={13} />
+              </button>
+              {moreOpen && (
+                <div className="lf-site-more-menu" role="menu">
+                  {MORE_ITEMS.map((m) => {
+                    const Icon = m.icon;
+                    return (
+                      <button
+                        key={m.url}
+                        type="button"
+                        className="lf-site-more-row"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onNavigate(m.url);
+                        }}
+                      >
+                        <Icon size={15} className="lf-site-more-ico" />
+                        <span className="lf-site-more-txt">
+                          <strong>{m.label}</strong>
+                          <small>{m.desc}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
         </div>
 

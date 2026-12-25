@@ -5,6 +5,7 @@ import { fetchContestStandings, type CfStandingsData } from '../../shared/portal
 
 interface ContestStandingsViewProps {
   contestId: number;
+  siteType?: 'contest' | 'gym';
   userHandle: string | null;
   onNavigate: (url: string) => void;
 }
@@ -20,9 +21,11 @@ function formatSolveTime(sec?: number): string {
 
 export const ContestStandingsView: React.FC<ContestStandingsViewProps> = ({
   contestId,
+  siteType = 'contest',
   userHandle,
   onNavigate,
 }) => {
+  const basePath = `https://codeforces.com/${siteType}/${contestId}`;
   const [data, setData] = useState<CfStandingsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -98,21 +101,21 @@ export const ContestStandingsView: React.FC<ContestStandingsViewProps> = ({
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}`)}
+          onClick={() => onNavigate(basePath)}
         >
           Problems
         </button>
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/my`)}
+          onClick={() => onNavigate(`${basePath}/my`)}
         >
           My Submissions
         </button>
         <button
           type="button"
           className="pt-subnav-item"
-          onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/status`)}
+          onClick={() => onNavigate(`${basePath}/status`)}
         >
           Status
         </button>
@@ -141,9 +144,7 @@ export const ContestStandingsView: React.FC<ContestStandingsViewProps> = ({
                       <button
                         type="button"
                         className="pt-th-link"
-                        onClick={() =>
-                          onNavigate(`https://codeforces.com/contest/${contestId}/problem/${p.index}`)
-                        }
+                        onClick={() => onNavigate(`${basePath}/problem/${p.index}`)}
                         title={p.name}
                       >
                         {p.index}

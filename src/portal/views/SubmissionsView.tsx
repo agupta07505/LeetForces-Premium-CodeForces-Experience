@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Loader2, RefreshCw, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Loader2, RefreshCw, Search, XCircle } from 'lucide-react';
 import {
   fetchStatusSubmissions,
   formatMemoryShort,
@@ -10,6 +10,7 @@ import {
 
 interface SubmissionsViewProps {
   scope: 'global' | 'user' | 'contest' | 'contest-my';
+  siteType?: 'contest' | 'gym';
   contestId?: number;
   routeHandle?: string;
   userHandle: string | null;
@@ -18,11 +19,13 @@ interface SubmissionsViewProps {
 
 export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
   scope,
+  siteType = 'contest',
   contestId,
   routeHandle,
   userHandle,
   onNavigate,
 }) => {
+  const basePath = contestId ? `https://codeforces.com/${siteType}/${contestId}` : '';
   const effectiveHandle = routeHandle || (scope === 'contest-my' ? userHandle || '' : '');
   const [subs, setSubs] = useState<CfStatusSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,28 +127,28 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
           <button
             type="button"
             className="pt-subnav-item"
-            onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}`)}
+            onClick={() => onNavigate(basePath)}
           >
             Problems
           </button>
           <button
             type="button"
             className={`pt-subnav-item${scope === 'contest-my' ? ' active' : ''}`}
-            onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/my`)}
+            onClick={() => onNavigate(`${basePath}/my`)}
           >
             My Submissions
           </button>
           <button
             type="button"
             className={`pt-subnav-item${scope === 'contest' ? ' active' : ''}`}
-            onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/status`)}
+            onClick={() => onNavigate(`${basePath}/status`)}
           >
             Status
           </button>
           <button
             type="button"
             className="pt-subnav-item"
-            onClick={() => onNavigate(`https://codeforces.com/contest/${contestId}/standings`)}
+            onClick={() => onNavigate(`${basePath}/standings`)}
           >
             Standings
           </button>
@@ -245,10 +248,23 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                       <td className="pt-td-muted">{s.programmingLanguage}</td>
                       <td>
                         <span className={`pt-verdict ${badge.tone}`}>
-                          {badge.label}
-                          {s.verdict && s.verdict !== 'OK' && s.passedTestCount > 0
-                            ? ` (test ${s.passedTestCount + 1})`
-                            : ''}
+                          {badge.tone === 'ac' ? (
+                            <CheckCircle2 size={12} strokeWidth={2.4} />
+                          ) : badge.tone === 'wa' ? (
+                            <XCircle size={12} strokeWidth={2.4} />
+                          ) : badge.tone === 'tle' ? (
+                            <Clock size={12} strokeWidth={2.4} />
+                          ) : badge.tone === 'pending' ? (
+                            <Loader2 size={12} className="lf-spin" />
+                          ) : (
+                            <AlertTriangle size={12} strokeWidth={2.4} />
+                          )}
+                          <span>
+                            {badge.label}
+                            {s.verdict && s.verdict !== 'OK' && s.passedTestCount > 0
+                              ? ` (test ${s.passedTestCount + 1})`
+                              : ''}
+                          </span>
                         </span>
                       </td>
                       <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

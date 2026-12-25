@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Code2, ExternalLink, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, Code2, ExternalLink, Loader2, RotateCcw, X, XCircle } from 'lucide-react';
 import type { SubmissionRecord, SupportedLang } from '../../shared/types';
 import { formatVerdictLabel, formatVerdictShort } from '../../shared/cfApi';
 import { formatMemory, formatTime } from '../../shared/runner';
@@ -85,9 +85,21 @@ export const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
               <td>
                 <span
                   className={`lf-badge ${verdictBadgeClass(sub.verdict)}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                   title={sub.errorMessage || formatVerdictLabel(sub.verdict, sub.passedTestCount)}
                 >
-                  {formatVerdictShort(sub.verdict)}
+                  {sub.verdict === 'AC' ? (
+                    <CheckCircle2 size={12} strokeWidth={2.4} />
+                  ) : sub.verdict === 'TLE' || sub.verdict === 'MLE' || sub.verdict === 'ILE' ? (
+                    <Clock size={12} strokeWidth={2.4} />
+                  ) : sub.verdict === 'QUEUE' || sub.verdict === 'TESTING' || sub.verdict === 'PENDING' ? (
+                    <Loader2 size={12} className="lf-spin" />
+                  ) : sub.verdict === 'CE' || sub.verdict === 'PE' ? (
+                    <AlertTriangle size={12} strokeWidth={2.4} />
+                  ) : (
+                    <XCircle size={12} strokeWidth={2.4} />
+                  )}
+                  <span>{formatVerdictShort(sub.verdict)}</span>
                 </span>
               </td>
               <td title={sub.compilerLabel}>{LANG_META[sub.lang]?.shortLabel ?? sub.lang}</td>
