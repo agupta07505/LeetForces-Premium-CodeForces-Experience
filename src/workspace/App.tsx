@@ -1435,13 +1435,13 @@ export const App: React.FC = () => {
 
   const handleShareExtension = useCallback(async () => {
     const shareText =
-      'Check out LeetForces — an open-source (GPL-3.0) Chrome extension turning Codeforces into a LeetCode-style workspace! https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
+      'Check out LeetForces — an open-source (GPL-3.0) Chrome extension turning Codeforces into a LeetCode-style workspace! https://try-leetforces.vercel.app/';
     if (navigator.share) {
       try {
         await navigator.share({
           title: 'LeetForces',
           text: shareText,
-          url: 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience',
+          url: 'https://try-leetforces.vercel.app/',
         });
         return;
       } catch {

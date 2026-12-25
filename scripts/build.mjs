@@ -18,6 +18,7 @@ async function buildExtension() {
     { name: 'background', entry: 'src/background/background.ts', out: 'background.js', format: 'es' },
     { name: 'content', entry: 'src/content/content.ts', out: 'content.js', format: 'iife' },
     { name: 'problemsetContent', entry: 'src/content/problemsetContent.ts', out: 'problemset-content.js', format: 'iife' },
+    { name: 'contestsContent', entry: 'src/content/contestsContent.ts', out: 'contests-content.js', format: 'iife' },
     { name: 'pageBridge', entry: 'src/content/pageBridge.ts', out: 'page-bridge.js', format: 'iife' },
   ];
 

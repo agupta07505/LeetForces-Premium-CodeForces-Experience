@@ -23,7 +23,7 @@ const AUTHOR = {
   role: 'Android & Full-Stack Developer · CSE (Data Science), IIIT Bhopal',
   website: 'https://www.agupta07505.me/',
   github: 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience',
-  docs: 'https://agupta07505.github.io/LeetForces-Premium-CodeForces-Experience/',
+  docs: 'https://try-leetforces.vercel.app/',
   linkedin: 'https://www.linkedin.com/in/agupta07505',
   leetcode: 'https://leetcode.com/u/agupta07505/',
   email: 'agupta.07505@gmail.com',
@@ -31,7 +31,7 @@ const AUTHOR = {
 };
 
 const SHARE_TEXT =
-  'Check out LeetForces — a minimal open-source Chrome extension turning Codeforces into a LeetCode-style workspace: https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
+  'Check out LeetForces — a minimal open-source Chrome extension turning Codeforces into a LeetCode-style workspace: https://try-leetforces.vercel.app/';
 
 export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -62,7 +62,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
         await navigator.share({
           title: 'LeetForces — Codeforces to LeetCode Extension',
           text: SHARE_TEXT,
-          url: AUTHOR.github,
+          url: AUTHOR.docs,
         });
         return;
       } catch {

@@ -73,6 +73,19 @@
       ],
       "js": ["problemset-content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/contests",
+        "https://codeforces.com/contests?*",
+        "https://codeforces.com/contests/page/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/contests/with/*",
+        "https://codeforces.com/contests/writer/*"
+      ],
+      "js": ["contests-content.js"],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
@@ -80,6 +93,7 @@
       "resources": [
         "workspace.html",
         "problemset.html",
+        "contests.html",
         "popup.html",
         "folder-picker.html",
         "assets/*",

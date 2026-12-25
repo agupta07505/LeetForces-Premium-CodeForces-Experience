@@ -133,6 +133,14 @@ export const Popup: React.FC = () => {
             <ExternalLink size={11} />
             <span>Problems</span>
           </a>
+          <a
+            className="lf-btn lf-btn-sm"
+            href="https://codeforces.com/contests"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>Contests</span>
+          </a>
         </div>
       </div>
 

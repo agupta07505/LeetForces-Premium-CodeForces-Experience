@@ -2,7 +2,7 @@
 
 Transform Codeforces into a clean, minimal LeetCode-style workspace directly on the same page.
 
-- **Docs & Landing Site:** Deploy `site/` directly on Vercel (`vercel.json` is preconfigured — no build command needed)
+- **Website & Docs:** https://try-leetforces.vercel.app/
 - **Repository:** https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience
 
 ## Features
