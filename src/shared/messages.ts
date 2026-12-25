@@ -69,6 +69,7 @@ export type WorkspaceToHostMessage =
 
 export type RuntimeMessage =
   | { type: 'OPEN_FOLDER_PICKER' }
+  | { type: 'OPEN_SETTINGS_PAGE'; section?: string }
   | { type: 'FS_HANDLE_UPDATED'; folderName: string }
   | { type: 'GET_CURRENT_PROBLEM' }
   | { type: 'SET_AUTO_OPEN'; enabled: boolean }

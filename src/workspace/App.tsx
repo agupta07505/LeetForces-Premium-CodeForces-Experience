@@ -25,7 +25,6 @@ import type {
   UserSettings,
 } from '../shared/types';
 import {
-  clearDirectoryHandle,
   createInitialProblemState,
   DEFAULT_SETTINGS,
   loadProblemDataCache,
@@ -117,7 +116,7 @@ import {
   formatVerdictLabel,
   toSubmissionRecord,
 } from '../shared/cfApi';
-import { pushSubmissionToGitHub, type GitHubPushResult } from '../shared/githubSync';
+import { pushSubmissionToGitHub } from '../shared/githubSync';
 import {
   MESSAGE_CHANNEL,
   type HostToWorkspaceMessage,
@@ -237,7 +236,7 @@ export const App: React.FC = () => {
     };
   }, [pushToast]);
 
-  // Load settings and apply theme
+  // Load settings and apply theme + live sync with full-page settings tab
   useEffect(() => {
     loadSettings().then(async (loaded) => {
       setSettings(loaded);
@@ -246,6 +245,14 @@ export const App: React.FC = () => {
       const status = await getInitialSyncStatus(loaded);
       setSyncStatus(status);
     });
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
+      const next = { ...DEFAULT_SETTINGS, ...(changes.lf_settings_v1.newValue as UserSettings) };
+      setSettings(next);
+      document.documentElement.setAttribute('data-theme', next.theme);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
 
   useEffect(() => {
@@ -1324,122 +1331,7 @@ export const App: React.FC = () => {
     }, true);
   }, [mutateState]);
 
-  const handleResetTimer = useCallback(() => {
-    mutateState(
-      (prev) => ({
-        ...prev,
-        timer: { ...prev.timer, elapsedSec: 0, running: false, startedAt: null },
-      }),
-      true
-    );
-  }, [mutateState]);
-
-  const handleToggleTimerMode = useCallback(() => {
-    mutateState(
-      (prev) => ({
-        ...prev,
-        timer: {
-          ...prev.timer,
-          mode: prev.timer.mode === 'stopwatch' ? 'countdown' : 'stopwatch',
-        },
-      }),
-      true
-    );
-  }, [mutateState]);
-
-  // PC Folder actions
-  const handlePickFolder = useCallback(async () => {
-    // Try direct showDirectoryPicker when in standalone top-level extension tab
-    if (!isEmbedded && 'showDirectoryPicker' in window) {
-      try {
-        const picker = (window as unknown as {
-          showDirectoryPicker: (opts?: { mode?: 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
-        }).showDirectoryPicker;
-        const handle = await picker({ mode: 'readwrite' });
-        const { saveDirectoryHandle } = await import('../shared/storage');
-        await saveDirectoryHandle(handle);
-        if (stateRef.current) {
-          const st = await syncProblemToPC(
-            stateRef.current,
-            problemRef.current,
-            settingsRef.current
-          );
-          setSyncStatus(st);
-          pushToast(`Linked & saved to ${handle.name}`, 'ok');
-        }
-        return;
-      } catch (err) {
-        if ((err as DOMException)?.name === 'AbortError') return;
-      }
-    }
-    // Inside embedded iframe, open top-level extension popup window for clean File System Access API picker
-    chrome.runtime.sendMessage({ type: 'OPEN_FOLDER_PICKER' });
-  }, [isEmbedded, pushToast]);
-
-  const handleDisconnectFolder = useCallback(async () => {
-    await clearDirectoryHandle();
-    setSyncStatus({ state: 'idle', label: 'No PC folder linked' });
-    pushToast('PC folder disconnected', 'info');
-  }, [pushToast]);
-
   const activeCodeSnapshot = (st: ProblemState): string => getLangCode(st, st.lang);
-
-  const handlePushGitHubNow = useCallback(async (): Promise<GitHubPushResult> => {
-    const st = stateRef.current;
-    const p = problemRef.current;
-    if (!st || !p) return { ok: false, error: 'No problem loaded.' };
-    if (!settingsRef.current.githubToken.trim()) {
-      const msg = 'Add your GitHub token first in Settings → GitHub';
-      pushToast(msg, 'err');
-      return { ok: false, error: msg };
-    }
-    const rawUserCode = activeCodeSnapshot(st);
-    const fullCode = getSubmittableCode();
-    const compilerId =
-      st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
-    const compilerLabel =
-      getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
-    const latestMatching = st.history.find((h) => h.lang === st.lang);
-    const sub: SubmissionRecord = {
-      id: `manual:${Date.now()}`,
-      cfSubmissionId: latestMatching?.cfSubmissionId ?? null,
-      problemKey: p.key,
-      contestId: p.contestId,
-      problemIndex: p.index,
-      lang: st.lang,
-      compilerId,
-      compilerLabel,
-      verdict: latestMatching?.verdict ?? st.lastVerdict ?? 'PENDING',
-      rawVerdict: latestMatching?.rawVerdict ?? 'MANUAL_SYNC',
-      passedTestCount: latestMatching?.passedTestCount ?? null,
-      timeMs: latestMatching?.timeMs ?? null,
-      memoryKb: latestMatching?.memoryKb ?? null,
-      submittedAt: Date.now(),
-      code: rawUserCode,
-      submittedCode: fullCode,
-      javaMode: st.lang === 'java' ? st.javaMode : undefined,
-      directUrl: latestMatching?.directUrl ?? null,
-      source: 'local',
-    };
-    const res = await pushSubmissionToGitHub({
-      problem: p,
-      state: st,
-      submission: sub,
-      elapsedSec: currentElapsedSec,
-      settings: { ...settingsRef.current, githubEnabled: true, githubOnlyAC: false },
-    });
-    if (res.ok) {
-      pushToast(`Pushed to ${settingsRef.current.githubRepo || 'LeetForces'} on GitHub!`, 'ok');
-    } else {
-      pushToast(`GitHub push failed: ${res.error}`, 'err');
-    }
-    return res;
-  }, [currentElapsedSec, getSubmittableCode, pushToast]);
-
-  const handleSyncNow = useCallback(async () => {
-    if (!stateRef.current) return;
-    await persistNow(stateRef.current, true);
-  }, [persistNow]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -1953,7 +1845,6 @@ export const App: React.FC = () => {
       {showSettings && (
         <SettingsModal
           settings={settings}
-          syncStatus={syncStatus}
           activeLang={state.lang}
           compilers={problem.compilers}
           selectedCompilerId={
@@ -1964,7 +1855,6 @@ export const App: React.FC = () => {
           javaMode={getLangMode(state, state.lang)}
           javaSignature={state.javaSignature}
           showMainPreview={showMainPreview}
-          timer={state.timer}
           isEmbedded={isEmbedded}
           onUpdate={updateSettings}
           onCompilerChange={handleCompilerChange}
@@ -1975,14 +1865,7 @@ export const App: React.FC = () => {
           onAutoDetectJavaSig={handleAutoDetectJavaSig}
           onOpenJavaSigModal={() => setShowJavaSigModal(true)}
           onToggleMainPreview={() => setShowMainPreview((v) => !v)}
-          onToggleTimerMode={handleToggleTimerMode}
-          onResetTimer={handleResetTimer}
           onCloseOverlay={handleCloseOverlay}
-          onOpenAbout={() => setShowAbout(true)}
-          onPickFolder={() => void handlePickFolder()}
-          onDisconnectFolder={() => void handleDisconnectFolder()}
-          onSyncNow={() => void handleSyncNow()}
-          onPushGitHubNow={handlePushGitHubNow}
           onClose={() => setShowSettings(false)}
         />
       )}

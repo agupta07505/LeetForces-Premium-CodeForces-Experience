@@ -10,14 +10,18 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "LeetForces",
+    "default_title": "LeetForces Settings",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
+  },
+  "options_page": "settings/settings.html",
+  "options_ui": {
+    "page": "settings/settings.html",
+    "open_in_tab": true
   },
   "background": {
     "service_worker": "background.js",
@@ -117,6 +121,7 @@
         "workspace.html",
         "problemset.html",
         "contests.html",
+        "settings/settings.html",
         "popup.html",
         "folder-picker.html",
         "assets/*",
