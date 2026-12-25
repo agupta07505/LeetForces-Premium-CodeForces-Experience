@@ -22,7 +22,8 @@ const AUTHOR = {
   handle: 'agupta07505',
   role: 'Android & Full-Stack Developer · CSE (Data Science), IIIT Bhopal',
   website: 'https://www.agupta07505.me/',
-  github: 'https://github.com/agupta07505',
+  github: 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience',
+  docs: 'https://agupta07505.github.io/LeetForces-Premium-CodeForces-Experience/',
   linkedin: 'https://www.linkedin.com/in/agupta07505',
   leetcode: 'https://leetcode.com/u/agupta07505/',
   email: 'agupta.07505@gmail.com',
@@ -30,7 +31,7 @@ const AUTHOR = {
 };
 
 const SHARE_TEXT =
-  'Check out LeetForces — a clean open-source Chrome extension that turns Codeforces into a LeetCode-style workspace with Monaco Editor, LeetCode-style Java mode, local execution, and PC folder sync! Built by Animesh Gupta: https://github.com/agupta07505';
+  'Check out LeetForces — a minimal open-source Chrome extension turning Codeforces into a LeetCode-style workspace: https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
 
 export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -172,6 +173,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
               >
                 <MessageSquare size={13} />
                 <span>Feedback</span>
+              </a>
+              <a className="lf-btn" href={AUTHOR.docs} target="_blank" rel="noopener noreferrer">
+                <Globe size={13} />
+                <span>Docs</span>
               </a>
               <a className="lf-btn" href={AUTHOR.github} target="_blank" rel="noopener noreferrer">
                 <GitBranch size={13} />

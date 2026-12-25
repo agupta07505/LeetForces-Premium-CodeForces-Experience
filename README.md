@@ -1,6 +1,9 @@
-# LeetForces — Codeforces → LeetCode IDE Extension
+# LeetForces — Premium CodeForces Experience
 
-Transform any Codeforces problem page (`problemset`, `contest`, `gym`, `acmsguru`) into a clean, LeetCode-inspired coding workspace directly on the same page.
+Transform Codeforces into a clean, minimal LeetCode-style workspace directly on the same page.
+
+- **Docs & Landing Site:** https://agupta07505.github.io/LeetForces-Premium-CodeForces-Experience/
+- **Repository:** https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience
 
 ## Features
 
