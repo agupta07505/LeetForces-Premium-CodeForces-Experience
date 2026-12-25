@@ -1,23 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronUp,
-  Copy,
-  Play,
+  Code2,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
   Plus,
   Terminal,
-  Trash2,
-  XCircle,
+  X,
 } from 'lucide-react';
+import {
+  IoCheckmarkCircle,
+  IoCloseCircle,
+  IoRemoveCircle,
+  IoTime,
+} from 'react-icons/io5';
 import type {
+  JavaSignature,
   RunBatchResult,
+  SupportedLang,
   TestCase,
   TestCaseResult,
 } from '../../shared/types';
 import { formatMemory, formatTime } from '../../shared/runner';
-import { formatVerdictLabel } from '../../shared/cfApi';
+
+export const MAX_TESTCASES = 9;
 
 interface ConsolePaneProps {
   heightPct: number;
@@ -25,23 +34,178 @@ interface ConsolePaneProps {
   onToggleCollapse: () => void;
   activeTab: 'testcases' | 'result';
   onTabChange: (tab: 'testcases' | 'result') => void;
+  signature: JavaSignature | null;
   javaMappingHint?: string | null;
   testcases: TestCase[];
   selectedCaseId: string;
   onSelectCase: (id: string) => void;
   onAddCase: () => void;
-  onDuplicateCase: (tc: TestCase) => void;
   onUpdateCase: (id: string, patch: Partial<TestCase>) => void;
+  onReplaceAllCases: (inputs: string[]) => void;
   onDeleteCase: (id: string) => void;
-  onRunSingle: (tc: TestCase) => void;
   isRunning: boolean;
+  runStatusText?: string;
   runResult: RunBatchResult | null;
   runError: string;
+  cfSubmissionsUrl?: string;
+  onSaveManualOracle?: (lang: SupportedLang, code: string) => Promise<void>;
 }
 
-function renderDiffTokens(text: string, other: string, cls: string): React.ReactNode {
-  const aTokens = text.trim().split(/(\s+)/);
-  const bWords = other.trim().split(/\s+/).filter(Boolean);
+interface ParsedParamField {
+  name: string;
+  value: string;
+}
+
+/**
+ * Splits a single-case stdin string into per-parameter display fields when the
+ * signature is single-testcase method-based (matching LeetCode's `param =` view).
+ */
+function parseInputIntoParams(input: string, sig: JavaSignature | null): ParsedParamField[] | null {
+  if (!sig || sig.mode !== 'method' || sig.hasTestCases || sig.params.length === 0) {
+    return null;
+  }
+  const lines = input
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n');
+  const trimmedLines = lines.map((l) => l.trim()).filter((l) => l.length > 0);
+  const tokens = input.trim().split(/\s+/).filter(Boolean);
+
+  if (tokens.length === 0) {
+    return sig.params.map((p) => ({ name: p.name, value: '' }));
+  }
+
+  // Case A: Exact line-per-param when count matches (e.g. `n` on line 1, `1 2 3 4` on line 2)
+  if (trimmedLines.length === sig.params.length && sig.params.every((p) => !p.type.endsWith('[][]'))) {
+    return sig.params.map((p, i) => ({ name: p.name, value: trimmedLines[i] }));
+  }
+
+  // Case B: All params are scalars -> map 1 token per param
+  const allScalar = sig.params.every(
+    (p) => !p.type.endsWith('[]') && !p.type.startsWith('List<') && !p.type.endsWith('[][]') && p.readMode !== 'rest-of-line'
+  );
+  if (allScalar && tokens.length === sig.params.length) {
+    return sig.params.map((p, i) => ({ name: p.name, value: tokens[i] }));
+  }
+
+  // Case C: Sequential token/line reader for common `n, nums[]` or `n, m, grid[][]` shapes
+  const out: ParsedParamField[] = [];
+  const intVals: Record<string, number> = {};
+  let ptr = 0;
+
+  for (let i = 0; i < sig.params.length; i++) {
+    const p = sig.params[i];
+    if (p.type === 'int' || p.type === 'long') {
+      if (ptr >= tokens.length) return null;
+      const tok = tokens[ptr++];
+      out.push({ name: p.name, value: tok });
+      const n = Number(tok);
+      if (Number.isInteger(n)) intVals[p.name] = n;
+      continue;
+    }
+    if (p.type === 'double' || p.type === 'boolean' || p.type === 'char' || p.type === 'String') {
+      if (ptr >= tokens.length) return null;
+      out.push({ name: p.name, value: tokens[ptr++] });
+      continue;
+    }
+    if (p.type.endsWith('[][]')) {
+      const rows = p.lenParam ? intVals[p.lenParam] : undefined;
+      if (rows == null || rows < 0) return null;
+      if (p.readMode === 'edge-list-by-prev-two') {
+        const pairLines: string[] = [];
+        for (let r = 0; r < rows; r++) {
+          if (ptr + 1 >= tokens.length) return null;
+          pairLines.push(`${tokens[ptr]} ${tokens[ptr + 1]}`);
+          ptr += 2;
+        }
+        out.push({ name: p.name, value: pairLines.join('\n') });
+        continue;
+      }
+      const cols = p.colsParam ? intVals[p.colsParam] : undefined;
+      if (cols == null || cols < 0) return null;
+      const gridLines: string[] = [];
+      for (let r = 0; r < rows; r++) {
+        if (ptr + cols > tokens.length) return null;
+        gridLines.push(tokens.slice(ptr, ptr + cols).join(' '));
+        ptr += cols;
+      }
+      out.push({ name: p.name, value: gridLines.join('\n') });
+      continue;
+    }
+    if (p.type === 'char[]') {
+      if (ptr >= tokens.length) return null;
+      out.push({ name: p.name, value: tokens[ptr++] });
+      continue;
+    }
+    // 1D array/List
+    const len = p.lenParam ? intVals[p.lenParam] : undefined;
+    if (len != null && len >= 0 && ptr + len <= tokens.length) {
+      out.push({ name: p.name, value: tokens.slice(ptr, ptr + len).join(' ') });
+      ptr += len;
+      continue;
+    }
+    if (i === sig.params.length - 1 && ptr < tokens.length) {
+      out.push({ name: p.name, value: tokens.slice(ptr).join(' ') });
+      ptr = tokens.length;
+      continue;
+    }
+    return null;
+  }
+
+  if (ptr !== tokens.length) return null;
+  return out;
+}
+
+function serializeParamsToInput(fields: ParsedParamField[]): string {
+  return fields.map((f) => f.value.replace(/\r\n/g, '\n').trim()).join('\n');
+}
+
+function casesToSourceText(cases: TestCase[]): string {
+  const allSingleLine = cases.every((c) => !c.input.trim().includes('\n'));
+  if (allSingleLine) {
+    return cases.map((c) => c.input.trim()).join('\n');
+  }
+  return cases.map((c) => c.input.replace(/\r\n/g, '\n').trim()).join('\n\n');
+}
+
+function parseSourceTextToCases(text: string): string[] {
+  const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+  if (!normalized) return [''];
+  if (/\n\s*\n/.test(normalized)) {
+    return normalized
+      .split(/\n\s*\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, MAX_TESTCASES);
+  }
+  return normalized
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, MAX_TESTCASES);
+}
+
+function renderDiffText(text: string, other: string, cls: string): React.ReactNode {
+  const aTrim = text.trim();
+  const bTrim = other.trim();
+  const aTokens = aTrim.split(/(\s+)/);
+  const bWords = bTrim.split(/\s+/).filter(Boolean);
+
+  // If single token on both sides, highlight differing character positions (like [0,0] vs [0,1])
+  if (aTokens.length === 1 && bWords.length === 1 && aTrim !== bTrim) {
+    const aChars = [...aTrim];
+    const bChars = [...bTrim];
+    return aChars.map((ch, i) =>
+      bChars[i] !== ch ? (
+        <span key={i} className={cls}>
+          {ch}
+        </span>
+      ) : (
+        <React.Fragment key={i}>{ch}</React.Fragment>
+      )
+    );
+  }
+
   let wordIdx = 0;
   return aTokens.map((chunk, i) => {
     if (!chunk) return null;
@@ -59,11 +223,18 @@ function renderDiffTokens(text: string, other: string, cls: string): React.React
   });
 }
 
-function caseDotClass(r?: TestCaseResult): string {
-  if (!r) return '';
-  if (r.passed) return 'pass';
-  if (r.verdict === 'TLE' || r.verdict === 'MLE') return 'warn';
-  return 'fail';
+function renderCaseIcon(r?: TestCaseResult) {
+  if (!r) return null;
+  if (r.noExpected) {
+    return <IoRemoveCircle size={15} className="lf-lc-res-ico neutral" aria-label="Not verified" />;
+  }
+  if (r.verdict === 'TLE' || r.verdict === 'MLE') {
+    return <IoTime size={15} className="lf-lc-res-ico warn" aria-label={r.verdict} />;
+  }
+  if (r.passed) {
+    return <IoCheckmarkCircle size={15} className="lf-lc-res-ico pass" aria-label="Accepted" />;
+  }
+  return <IoCloseCircle size={15} className="lf-lc-res-ico fail" aria-label="Wrong Answer" />;
 }
 
 export const ConsolePane: React.FC<ConsolePaneProps> = ({
@@ -72,39 +243,109 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
   onToggleCollapse,
   activeTab,
   onTabChange,
+  signature,
   javaMappingHint,
   testcases,
   selectedCaseId,
   onSelectCase,
   onAddCase,
-  onDuplicateCase,
   onUpdateCase,
+  onReplaceAllCases,
   onDeleteCase,
-  onRunSingle,
   isRunning,
+  runStatusText,
   runResult,
   runError,
+  cfSubmissionsUrl,
+  onSaveManualOracle,
 }) => {
   const [resultCaseIdx, setResultCaseIdx] = useState(0);
+  const [sourceMode, setSourceMode] = useState(false);
+  const [sourceDraft, setSourceDraft] = useState('');
+  const [showRefForm, setShowRefForm] = useState(false);
+  const [refLang, setRefLang] = useState<SupportedLang>('cpp');
+  const [refCode, setRefCode] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setResultCaseIdx(0);
   }, [runResult?.ranAt]);
 
-  const activeCase =
-    testcases.find((t) => t.id === selectedCaseId) ?? testcases[0] ?? null;
+  const activeCaseIdx = Math.max(
+    0,
+    testcases.findIndex((t) => t.id === selectedCaseId)
+  );
+  const activeCase = testcases[activeCaseIdx] ?? testcases[0] ?? null;
+
+  const activeFields = useMemo(
+    () => (activeCase ? parseInputIntoParams(activeCase.input, signature) : null),
+    [activeCase, signature]
+  );
 
   const activeResult =
     runResult && runResult.results.length > 0
       ? runResult.results[Math.min(resultCaseIdx, runResult.results.length - 1)]
       : null;
 
+  const activeResultFields = useMemo(
+    () => (activeResult ? parseInputIntoParams(activeResult.input, signature) : null),
+    [activeResult, signature]
+  );
+
+  const toggleSourceMode = () => {
+    if (!sourceMode) {
+      setSourceDraft(casesToSourceText(testcases));
+      setSourceMode(true);
+    } else {
+      const parsed = parseSourceTextToCases(sourceDraft);
+      if (parsed.length > 0) {
+        onReplaceAllCases(parsed);
+      }
+      setSourceMode(false);
+    }
+  };
+
+  const handleFieldChange = (fieldIdx: number, nextVal: string) => {
+    if (!activeCase || !activeFields) return;
+    const nextFields = activeFields.map((f, i) => (i === fieldIdx ? { ...f, value: nextVal } : f));
+    onUpdateCase(activeCase.id, {
+      input: serializeParamsToInput(nextFields),
+      expectedOutput: '',
+      isSample: false,
+    });
+  };
+
+  const headline = useMemo(() => {
+    if (!runResult) return null;
+    if (runResult.compileError) return { label: 'Compilation Error', cls: 'fail' };
+    if (runResult.results.some((r) => r.verdict === 'TLE'))
+      return { label: 'Time Limit Exceeded', cls: 'warn' };
+    if (runResult.results.some((r) => r.verdict === 'MLE'))
+      return { label: 'Memory Limit Exceeded', cls: 'warn' };
+    if (runResult.results.some((r) => r.verdict === 'RE'))
+      return { label: 'Runtime Error', cls: 'fail' };
+    if (runResult.verifiedCount === 0) return { label: 'Ran', cls: 'neutral' };
+    if (runResult.passedCount === runResult.totalCount && runResult.verifiedCount === runResult.totalCount) {
+      return { label: 'Accepted', cls: 'pass' };
+    }
+    if (runResult.results.some((r) => !r.noExpected && !r.passed)) {
+      return { label: 'Wrong Answer', cls: 'fail' };
+    }
+    return { label: `${runResult.passedCount}/${runResult.verifiedCount} Verified`, cls: 'neutral' };
+  }, [runResult]);
+
   const panelStyle: React.CSSProperties = collapsed
     ? { flex: '0 0 38px', minHeight: 38 }
-    : { height: `${heightPct}%`, flex: `0 0 ${heightPct}%`, minHeight: 110 };
+    : expanded
+    ? { height: '65%', flex: '0 0 65%', minHeight: 200 }
+    : { height: `${heightPct}%`, flex: `0 0 ${heightPct}%`, minHeight: 130 };
+
+  const sourceLineCount = Math.max(1, sourceDraft.split('\n').length);
 
   return (
     <section className="lf-panel" style={panelStyle}>
+      {/* Top Tab Bar */}
       <div className="lf-tabbar">
         <div className="lf-tabs">
           <button
@@ -115,7 +356,7 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
               if (collapsed) onToggleCollapse();
             }}
           >
-            <CheckSquare size={13} style={{ color: 'var(--green)' }} />
+            <CheckSquare size={14} style={{ color: 'var(--green)' }} />
             <span>Testcase</span>
           </button>
           <span className="lf-tab-sep" />
@@ -127,32 +368,23 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
               if (collapsed) onToggleCollapse();
             }}
           >
-            {runResult ? (
-              runResult.passedCount === runResult.totalCount && !runResult.compileError ? (
-                <CheckCircle2 size={13} style={{ color: 'var(--green)' }} />
-              ) : (
-                <XCircle size={13} style={{ color: 'var(--red)' }} />
-              )
-            ) : (
-              <Terminal size={13} style={{ color: 'var(--green)' }} />
-            )}
+            <Terminal size={14} style={{ color: 'var(--green)' }} />
             <span>Test Result</span>
-            {runResult && (
-              <span
-                className={`lf-badge ${
-                  runResult.passedCount === runResult.totalCount && !runResult.compileError
-                    ? 'badge-ac'
-                    : 'badge-wa'
-                }`}
-                style={{ padding: '0 6px', fontSize: 10 }}
-              >
-                {runResult.passedCount}/{runResult.totalCount}
-              </span>
-            )}
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {!collapsed && (
+            <button
+              type="button"
+              className="lf-btn lf-btn-icon"
+              onClick={() => setExpanded((v) => !v)}
+              title={expanded ? 'Restore console height' : 'Maximize console'}
+              aria-label={expanded ? 'Restore console height' : 'Maximize console'}
+            >
+              {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            </button>
+          )}
           <button
             type="button"
             className="lf-btn lf-btn-icon"
@@ -164,108 +396,137 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
         </div>
       </div>
 
+      {/* TESTCASE TAB */}
       {!collapsed && activeTab === 'testcases' && (
-        <div className="lf-console-body">
-          <div className="lf-case-pills">
-            {testcases.map((tc, idx) => {
-              const r = runResult?.results.find((x) => x.testcaseId === tc.id);
-              return (
-                <button
-                  key={tc.id}
-                  type="button"
-                  className={`lf-lc-case-tab${activeCase?.id === tc.id ? ' active' : ''}`}
-                  onClick={() => onSelectCase(tc.id)}
-                  title={tc.name}
-                >
-                  {r && <span className={`lf-case-dot ${caseDotClass(r)}`} />}
-                  <span>{tc.isSample ? `Case ${idx + 1}` : tc.name}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className="lf-lc-case-add"
-              onClick={onAddCase}
-              title="Add custom testcase"
-              aria-label="Add custom testcase"
-            >
-              <Plus size={15} />
-            </button>
-          </div>
-
-          {activeCase ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="lf-lc-field">
-                <div className="lf-lc-field-head">
-                  <span className="lf-lc-eq">input</span>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <div className="lf-lc-pane-wrap">
+          {!sourceMode ? (
+            <div className="lf-console-body lf-lc-console-body">
+              <div className="lf-case-pills">
+                {testcases.map((tc, idx) => (
+                  <div
+                    key={tc.id}
+                    className={`lf-lc-case-tab-wrap${activeCase?.id === tc.id ? ' active' : ''}`}
+                  >
                     <button
                       type="button"
-                      className="lf-btn lf-btn-icon"
-                      style={{ width: 24, height: 24 }}
-                      disabled={isRunning}
-                      onClick={() => onRunSingle(activeCase)}
-                      title="Run"
+                      className={`lf-lc-case-tab${activeCase?.id === tc.id ? ' active' : ''}`}
+                      onClick={() => onSelectCase(tc.id)}
                     >
-                      <Play size={11} />
+                      <span>Case {idx + 1}</span>
                     </button>
-                    <button
-                      type="button"
-                      className="lf-btn lf-btn-icon"
-                      style={{ width: 24, height: 24 }}
-                      onClick={() => onDuplicateCase(activeCase)}
-                      title="Duplicate"
-                    >
-                      <Copy size={11} />
-                    </button>
-                    <button
-                      type="button"
-                      className="lf-btn lf-btn-icon"
-                      style={{ width: 24, height: 24 }}
-                      onClick={() => onDeleteCase(activeCase.id)}
-                      title="Delete"
-                    >
-                      <Trash2 size={11} />
-                    </button>
+                    {testcases.length > 1 && (
+                      <button
+                        type="button"
+                        className="lf-lc-case-close"
+                        title={`Remove Case ${idx + 1}`}
+                        aria-label={`Remove Case ${idx + 1}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteCase(tc.id);
+                        }}
+                      >
+                        <X size={9} strokeWidth={3} />
+                      </button>
+                    )}
                   </div>
-                </div>
-                <textarea
-                  className="lf-lc-input"
-                  value={activeCase.input}
-                  onChange={(e) => onUpdateCase(activeCase.id, { input: e.target.value })}
-                  placeholder="Input…"
-                  rows={Math.min(6, Math.max(2, activeCase.input.split('\n').length))}
-                />
+                ))}
+                {testcases.length < MAX_TESTCASES && (
+                  <button
+                    type="button"
+                    className="lf-lc-case-add"
+                    onClick={onAddCase}
+                    title={`Add testcase (${testcases.length}/${MAX_TESTCASES})`}
+                    aria-label="Add testcase"
+                  >
+                    <Plus size={15} />
+                  </button>
+                )}
               </div>
 
-              <div className="lf-lc-field">
-                <div className="lf-lc-field-head">
-                  <span className="lf-lc-eq">expected</span>
+              {activeCase ? (
+                <div className="lf-lc-fields">
+                  {activeFields ? (
+                    activeFields.map((field, fIdx) => (
+                      <div key={field.name} className="lf-lc-field">
+                        <span className="lf-lc-eq">{field.name} =</span>
+                        <textarea
+                          className="lf-lc-input"
+                          value={field.value}
+                          onChange={(e) => handleFieldChange(fIdx, e.target.value)}
+                          placeholder={`Enter ${field.name}…`}
+                          rows={Math.min(5, Math.max(1, field.value.split('\n').length))}
+                        />
+                      </div>
+                    ))
+                  ) : (
+                    <div className="lf-lc-field">
+                      <span className="lf-lc-eq">input =</span>
+                      <textarea
+                        className="lf-lc-input"
+                        value={activeCase.input}
+                        onChange={(e) =>
+                          onUpdateCase(activeCase.id, {
+                            input: e.target.value,
+                            expectedOutput: '',
+                            isSample: false,
+                          })
+                        }
+                        placeholder="Paste testcase input…"
+                        rows={Math.min(7, Math.max(2, activeCase.input.split('\n').length))}
+                      />
+                    </div>
+                  )}
                 </div>
-                <textarea
-                  className="lf-lc-input"
-                  value={activeCase.expectedOutput}
-                  onChange={(e) =>
-                    onUpdateCase(activeCase.id, { expectedOutput: e.target.value })
-                  }
-                  placeholder="Expected output (optional)…"
-                  rows={Math.min(5, Math.max(1, activeCase.expectedOutput.split('\n').length))}
-                />
-              </div>
+              ) : (
+                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                  No testcases yet. Click <strong>+</strong> to add Case 1.
+                </div>
+              )}
             </div>
           ) : (
-            <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-              No testcases yet. Click <strong>Add</strong> or <strong>Samples</strong> to create one.
+            <div className="lf-lc-source-wrap">
+              <div className="lf-lc-gutter" ref={gutterRef} aria-hidden="true">
+                {Array.from({ length: sourceLineCount }).map((_, i) => (
+                  <div key={i}>{i + 1}</div>
+                ))}
+              </div>
+              <textarea
+                className="lf-lc-source-editor"
+                value={sourceDraft}
+                onChange={(e) => setSourceDraft(e.target.value)}
+                onScroll={(e) => {
+                  if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                }}
+                spellCheck={false}
+                placeholder="One testcase per line (or blank-line separated for multi-line inputs)…"
+              />
             </div>
           )}
+
+          {/* Minimal Bottom Footer (Source toggle + count only, no Contribute link) */}
+          <div className="lf-lc-footer">
+            <button
+              type="button"
+              className={`lf-lc-source-btn${sourceMode ? ' active' : ''}`}
+              onClick={toggleSourceMode}
+              title={sourceMode ? 'Switch back to structured view' : 'Edit all testcases as plain text'}
+            >
+              <Code2 size={13} />
+              <span>Source</span>
+            </button>
+            <span className="lf-lc-count">
+              {testcases.length}/{MAX_TESTCASES} testcases
+            </span>
+          </div>
         </div>
       )}
 
+      {/* TEST RESULT TAB */}
       {!collapsed && activeTab === 'result' && (
-        <div className="lf-console-body">
+        <div className="lf-console-body lf-lc-console-body">
           {isRunning && (
-            <div style={{ color: 'var(--accent)', fontWeight: 600 }}>
-              Compiling and running testcases…
+            <div style={{ color: 'var(--text-secondary)', fontSize: 13, fontWeight: 500 }}>
+              {runStatusText || 'Running testcases…'}
             </div>
           )}
 
@@ -276,45 +537,47 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
           )}
 
           {!isRunning && !runError && !runResult && (
-            <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
-              Press <strong>Run</strong> (<code>Ctrl+Enter</code>) to execute your code against the testcases.
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+              You must run your code first
             </div>
           )}
 
-          {!isRunning && runResult && (
+          {!isRunning && runResult && headline && (
             <>
-              <div className="lf-result-summary">
-                <div
-                  className={`lf-result-verdict ${
-                    runResult.compileError
-                      ? 'fail'
-                      : runResult.passedCount === runResult.totalCount
-                      ? 'pass'
-                      : runResult.results.some((r) => r.verdict === 'TLE' || r.verdict === 'MLE')
-                      ? 'warn'
-                      : 'fail'
-                  }`}
-                >
-                  {runResult.compileError
-                    ? 'Compilation Error'
-                    : runResult.passedCount === runResult.totalCount
-                    ? `All Passed (${runResult.passedCount}/${runResult.totalCount})`
-                    : `${runResult.passedCount}/${runResult.totalCount} Passed`}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
-                  <span>Runtime: <strong>{formatTime(runResult.maxTimeMs)}</strong></span>
-                  <span>Memory: <strong>{formatMemory(runResult.maxMemoryKb)}</strong></span>
-                  <span className="lf-badge badge-unrated">
-                    {runResult.engineUsed === 'companion'
-                      ? 'Local PC'
-                      : runResult.engineUsed === 'browser-js'
-                      ? 'JS Sandbox'
-                      : runResult.engineUsed === 'godbolt'
-                      ? 'Godbolt CE'
-                      : 'Wandbox API'}
+              <div className="lf-result-summary lf-lc-result-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <span className={`lf-lc-verdict ${headline.cls}`}>
+                    {headline.cls === 'pass' ? (
+                      <IoCheckmarkCircle size={21} />
+                    ) : headline.cls === 'fail' ? (
+                      <IoCloseCircle size={21} />
+                    ) : headline.cls === 'warn' ? (
+                      <IoTime size={21} />
+                    ) : null}
+                    <span>{headline.label}</span>
                   </span>
+                  {!runResult.compileError && (
+                    <span className="lf-lc-runtime">
+                      Runtime: <strong>{formatTime(runResult.maxTimeMs)}</strong>
+                    </span>
+                  )}
                 </div>
+                {!runResult.compileError && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: 'var(--text-muted)' }}>
+                    {runResult.maxMemoryKb != null && (
+                      <span>Memory: {formatMemory(runResult.maxMemoryKb)}</span>
+                    )}
+                    <span>
+                      {runResult.engineUsed === 'companion'
+                        ? 'Local PC'
+                        : runResult.engineUsed === 'browser-js'
+                        ? 'JS Sandbox'
+                        : runResult.engineUsed === 'godbolt'
+                        ? 'Godbolt CE'
+                        : 'Wandbox'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {runResult.compileError ? (
@@ -326,85 +589,171 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
                       <button
                         key={r.testcaseId}
                         type="button"
-                        className={`lf-case-pill${idx === resultCaseIdx ? ' active' : ''}`}
+                        className={`lf-lc-case-tab${idx === resultCaseIdx ? ' active' : ''}`}
                         onClick={() => setResultCaseIdx(idx)}
                       >
-                        <span className={`lf-case-dot ${caseDotClass(r)}`} />
-                        <span>{r.name}</span>
-                        <span style={{ fontSize: 10, opacity: 0.8 }}>{r.verdict}</span>
+                        {renderCaseIcon(r)}
+                        <span>Case {idx + 1}</span>
                       </button>
                     ))}
                   </div>
 
                   {activeResult && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, alignItems: 'center' }}>
-                        <span
-                          className={`lf-badge ${
-                            activeResult.passed
-                              ? 'badge-ac'
-                              : activeResult.verdict === 'TLE'
-                              ? 'badge-tle'
-                              : activeResult.verdict === 'MLE'
-                              ? 'badge-mle'
-                              : activeResult.verdict === 'RE'
-                              ? 'badge-re'
-                              : 'badge-wa'
-                          }`}
-                        >
-                          {formatVerdictLabel(activeResult.verdict)}
-                        </span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
-                          Time: <strong>{formatTime(activeResult.timeMs)}</strong>
-                        </span>
-                        <span style={{ color: 'var(--text-secondary)' }}>
-                          Memory: <strong>{formatMemory(activeResult.memoryKb)}</strong>
-                        </span>
-                      </div>
+                    <div className="lf-lc-fields">
+                      {runResult.oracleError && activeResult.noExpected && (
+                        <div className="lf-lc-oracle-note">
+                          <div className="lf-lc-oracle-note-top">
+                            <span>Expected output unavailable: {runResult.oracleError}</span>
+                            <div className="lf-lc-oracle-actions">
+                              {onSaveManualOracle && (
+                                <button
+                                  type="button"
+                                  className="lf-btn lf-btn-sm"
+                                  onClick={() => setShowRefForm((v) => !v)}
+                                >
+                                  {showRefForm ? 'Cancel' : 'Set Reference AC'}
+                                </button>
+                              )}
+                              {cfSubmissionsUrl && (
+                                <a
+                                  className="lf-btn lf-btn-sm"
+                                  href={cfSubmissionsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <span>CF Submissions</span>
+                                  <ExternalLink size={10} />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                          {showRefForm && onSaveManualOracle && (
+                            <div className="lf-lc-oracle-form">
+                              <div className="lf-lc-oracle-form-row">
+                                <select
+                                  className="lf-select"
+                                  value={refLang}
+                                  onChange={(e) => setRefLang(e.target.value as SupportedLang)}
+                                >
+                                  <option value="cpp">C++</option>
+                                  <option value="python">Python 3</option>
+                                  <option value="java">Java</option>
+                                  <option value="javascript">JavaScript</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  className="lf-btn lf-btn-sm lf-btn-primary"
+                                  disabled={refCode.trim().length < 15 || isRunning}
+                                  onClick={async () => {
+                                    await onSaveManualOracle(refLang, refCode);
+                                    setShowRefForm(false);
+                                    setRefCode('');
+                                  }}
+                                >
+                                  Save &amp; Re-run
+                                </button>
+                              </div>
+                              <textarea
+                                className="lf-lc-oracle-ta"
+                                placeholder="Paste any accepted solution (or open a CF Accepted submission tab and click 'Use as Reference AC')…"
+                                value={refCode}
+                                onChange={(e) => setRefCode(e.target.value)}
+                                spellCheck={false}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {javaMappingHint && (
                         <div className="lf-mapping-note">{javaMappingHint}</div>
                       )}
 
-                      <div>
-                        <div className="lf-field-label">Input</div>
-                        <pre className="lf-pre">{activeResult.input || '(empty)'}</pre>
-                      </div>
-
-                      <div className="lf-diff-grid" style={{ marginTop: 0 }}>
-                        <div>
-                          <div className="lf-field-label">Actual Output</div>
-                          <pre className="lf-pre">
-                            {activeResult.actualOutput === ''
-                              ? '(no output)'
-                              : activeResult.expectedOutput.trim() && !activeResult.passed
-                              ? renderDiffTokens(
-                                  activeResult.actualOutput,
-                                  activeResult.expectedOutput,
-                                  'lf-diff-token-err'
-                                )
-                              : activeResult.actualOutput}
-                          </pre>
-                        </div>
-                        {activeResult.expectedOutput.trim() && (
-                          <div>
-                            <div className="lf-field-label">Expected Output</div>
-                            <pre className="lf-pre">
-                              {!activeResult.passed
-                                ? renderDiffTokens(
-                                    activeResult.expectedOutput,
-                                    activeResult.actualOutput,
-                                    'lf-diff-token-exp'
-                                  )
-                                : activeResult.expectedOutput}
-                            </pre>
+                      {/* Input */}
+                      <div className="lf-lc-section">
+                        <div className="lf-lc-sec-label">Input</div>
+                        {activeResultFields ? (
+                          <div className="lf-lc-fields">
+                            {activeResultFields.map((f) => (
+                              <div key={f.name} className="lf-lc-box-group">
+                                <span className="lf-lc-eq">{f.name} =</span>
+                                <pre className="lf-lc-box">{f.value || '(empty)'}</pre>
+                              </div>
+                            ))}
                           </div>
+                        ) : (
+                          <pre className="lf-lc-box">{activeResult.input || '(empty)'}</pre>
                         )}
                       </div>
 
+                      {/* Output */}
+                      <div className="lf-lc-section">
+                        <div className="lf-lc-sec-label">Output</div>
+                        <pre className="lf-lc-box">
+                          {activeResult.actualOutput === ''
+                            ? activeResult.verdict === 'TLE'
+                              ? '(time limit exceeded)'
+                              : activeResult.verdict === 'RE'
+                              ? '(runtime error)'
+                              : '(no output)'
+                            : !activeResult.noExpected && !activeResult.passed && activeResult.expectedOutput.trim()
+                            ? renderDiffText(
+                                activeResult.actualOutput,
+                                activeResult.expectedOutput,
+                                'lf-diff-token-err'
+                              )
+                            : activeResult.actualOutput.trim()}
+                        </pre>
+                      </div>
+
+                      {/* Expected (Sample or Codeforces AC Oracle) */}
+                      {!activeResult.noExpected && activeResult.expectedOutput.trim() && (
+                        <div className="lf-lc-section">
+                          <div className="lf-lc-sec-label-row">
+                            <span className="lf-lc-sec-label">Expected</span>
+                            {activeResult.oracleSource && (
+                              activeResult.oracleSource.url.startsWith('manual:') ? (
+                                <span
+                                  className="lf-lc-oracle-link"
+                                  title="Verified using your saved reference AC solution"
+                                >
+                                  Reference AC
+                                </span>
+                              ) : (
+                                <a
+                                  className="lf-lc-oracle-link"
+                                  href={activeResult.oracleSource.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Verified using an accepted solution"
+                                >
+                                  <span>
+                                    {activeResult.oracleSource.submissionId > 0
+                                      ? `CF AC #${activeResult.oracleSource.submissionId}`
+                                      : activeResult.oracleSource.url.includes('github')
+                                      ? `GitHub AC${activeResult.oracleSource.author ? ` · ${activeResult.oracleSource.author}` : ''}`
+                                      : 'Reference AC'}
+                                  </span>
+                                  <ExternalLink size={10} />
+                                </a>
+                              )
+                            )}
+                          </div>
+                          <pre className="lf-lc-box">
+                            {!activeResult.passed
+                              ? renderDiffText(
+                                  activeResult.expectedOutput,
+                                  activeResult.actualOutput,
+                                  'lf-diff-token-exp'
+                                )
+                              : activeResult.expectedOutput.trim()}
+                          </pre>
+                        </div>
+                      )}
+
                       {activeResult.stderr && (
-                        <div>
-                          <div className="lf-field-label">Stderr / Diagnostics</div>
+                        <div className="lf-lc-section">
+                          <div className="lf-lc-sec-label">Stderr</div>
                           <div className="lf-error-box">{activeResult.stderr}</div>
                         </div>
                       )}
@@ -416,6 +765,7 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
           )}
         </div>
       )}
+
     </section>
   );
 };

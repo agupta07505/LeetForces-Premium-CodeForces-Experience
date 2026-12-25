@@ -7,13 +7,12 @@ import {
   ExternalLink,
   Hourglass,
   Loader2,
-  Moon,
   RefreshCw,
   Search,
   Shuffle,
-  Sun,
   X,
 } from 'lucide-react';
+import { SiteHeader } from '../shared/components/SiteHeader';
 import {
   downloadContestIcs,
   fetchContestsList,
@@ -339,51 +338,17 @@ export const ContestsApp: React.FC = () => {
 
   return (
     <div className="ct-shell">
-      {/* Sticky Minimal Header matching Problemset */}
-      <header className="lf-header ct-header">
-        <div className="lf-header-left">
-          <button
-            type="button"
-            className="lf-brand-btn"
-            onClick={() => navigate('https://codeforces.com/problemset')}
-            title="LeetForces Problemset"
-          >
-            <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
-            <span>LeetForces</span>
-          </button>
-
-          <nav className="ps-nav">
-            <a
-              className="ps-nav-item"
-              href="https://codeforces.com/problemset"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('https://codeforces.com/problemset');
-              }}
-            >
-              Problems
-            </a>
-            <span className="ps-nav-item active ct-nav-active">Contests</span>
-          </nav>
-        </div>
-
-        <div className="lf-header-right">
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            onClick={() => void toggleTheme()}
-            title={`Switch to ${settings.theme === 'amoled' ? 'Light' : 'AMOLED Dark'} mode`}
-          >
-            {settings.theme === 'amoled' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-          {isEmbedded && settings.showOriginalCFOnProblemset && (
-            <button type="button" className="lf-btn lf-btn-sm" onClick={closeOverlay}>
-              <ExternalLink size={12} />
-              <span className="lf-hide-mobile">Original CF</span>
-            </button>
-          )}
-        </div>
-      </header>
+      <SiteHeader
+        active="contests"
+        theme={settings.theme}
+        userHandle={settings.cfHandle || userHandle}
+        isEmbedded={isEmbedded}
+        showOriginalCF={settings.showOriginalCFOnProblemset}
+        originalUrl="https://codeforces.com/contests"
+        onNavigate={navigate}
+        onToggleTheme={() => void toggleTheme()}
+        onCloseOverlay={closeOverlay}
+      />
 
       <div className="ct-canvas">
         <div className="ct-checker-bg" aria-hidden="true" />

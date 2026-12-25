@@ -16,6 +16,22 @@ export type HostToWorkspaceMessage =
       type: 'SUBMIT_RESULT';
       requestId: string;
       payload: CfSubmitResult;
+    }
+  | {
+      channel: typeof MESSAGE_CHANNEL;
+      nonce: string;
+      type: 'ORACLE_RESULT';
+      requestId: string;
+      payload: {
+        oracle: {
+          submissionId: number;
+          lang: 'java' | 'cpp' | 'python' | 'javascript';
+          code: string;
+          author?: string;
+          url: string;
+        } | null;
+        error?: string;
+      };
     };
 
 export type WorkspaceToHostMessage =
@@ -37,10 +53,23 @@ export type WorkspaceToHostMessage =
         sourceCode: string;
         userHandle: string | null;
       };
+    }
+  | {
+      channel: typeof MESSAGE_CHANNEL;
+      nonce: string;
+      type: 'FETCH_ORACLE_SOURCE';
+      requestId: string;
+      payload: {
+        contestId: string;
+        problemIndex: string;
+        siteType: ProblemData['siteType'];
+        candidates: Array<{ id: number; lang: 'java' | 'cpp' | 'python' | 'javascript' }>;
+      };
     };
 
 export type RuntimeMessage =
   | { type: 'OPEN_FOLDER_PICKER' }
+  | { type: 'OPEN_SETTINGS_PAGE'; section?: string }
   | { type: 'FS_HANDLE_UPDATED'; folderName: string }
   | { type: 'GET_CURRENT_PROBLEM' }
   | { type: 'SET_AUTO_OPEN'; enabled: boolean }

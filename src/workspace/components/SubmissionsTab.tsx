@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
-import { Code2, ExternalLink, RotateCcw, X } from 'lucide-react';
+import { Code2, ExternalLink, Loader2, RotateCcw, X } from 'lucide-react';
+import {
+  IoCheckmarkCircle,
+  IoCloseCircle,
+  IoTime,
+  IoWarning,
+} from 'react-icons/io5';
 import type { SubmissionRecord, SupportedLang } from '../../shared/types';
 import { formatVerdictLabel, formatVerdictShort } from '../../shared/cfApi';
 import { formatMemory, formatTime } from '../../shared/runner';
@@ -85,9 +91,21 @@ export const SubmissionsTab: React.FC<SubmissionsTabProps> = ({
               <td>
                 <span
                   className={`lf-badge ${verdictBadgeClass(sub.verdict)}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                   title={sub.errorMessage || formatVerdictLabel(sub.verdict, sub.passedTestCount)}
                 >
-                  {formatVerdictShort(sub.verdict)}
+                  {sub.verdict === 'AC' ? (
+                    <IoCheckmarkCircle size={14} />
+                  ) : sub.verdict === 'TLE' || sub.verdict === 'MLE' || sub.verdict === 'ILE' ? (
+                    <IoTime size={14} />
+                  ) : sub.verdict === 'QUEUE' || sub.verdict === 'TESTING' || sub.verdict === 'PENDING' ? (
+                    <Loader2 size={13} className="lf-spin" />
+                  ) : sub.verdict === 'CE' || sub.verdict === 'PE' ? (
+                    <IoWarning size={14} />
+                  ) : (
+                    <IoCloseCircle size={14} />
+                  )}
+                  <span>{formatVerdictShort(sub.verdict)}</span>
                 </span>
               </td>
               <td title={sub.compilerLabel}>{LANG_META[sub.lang]?.shortLabel ?? sub.lang}</td>

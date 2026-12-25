@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Info,
   Loader2,
   PanelLeftOpen,
   X,
@@ -22,7 +25,6 @@ import type {
   UserSettings,
 } from '../shared/types';
 import {
-  clearDirectoryHandle,
   createInitialProblemState,
   DEFAULT_SETTINGS,
   loadProblemDataCache,
@@ -98,6 +100,15 @@ import {
   formatMemory,
   formatTime,
 } from '../shared/runner';
+import { resolveCasesWithOracle, saveManualOracle } from '../shared/oracle';
+import {
+  getAdjacentProblems,
+  loadCachedProblemList,
+  loadSolveStatusMap,
+  type ProblemListItem,
+  type ProblemSolveStatus,
+} from '../shared/problemList';
+import { ProblemListDrawer } from './components/ProblemListDrawer';
 import {
   fetchLatestSubmissionForProblem,
   fetchProblemRatingFallback,
@@ -105,7 +116,7 @@ import {
   formatVerdictLabel,
   toSubmissionRecord,
 } from '../shared/cfApi';
-import { pushSubmissionToGitHub, type GitHubPushResult } from '../shared/githubSync';
+import { pushSubmissionToGitHub } from '../shared/githubSync';
 import {
   MESSAGE_CHANNEL,
   type HostToWorkspaceMessage,
@@ -124,7 +135,7 @@ import { AboutModal } from './components/AboutModal';
 interface Toast {
   id: number;
   text: string;
-  kind: 'info' | 'ok' | 'err';
+  kind: 'info' | 'ok' | 'warn' | 'err';
 }
 
 interface ActiveSubmitBanner {
@@ -152,6 +163,7 @@ export const App: React.FC = () => {
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
 
   const [isRunning, setIsRunning] = useState(false);
+  const [runStatusText, setRunStatusText] = useState('');
   const [runResult, setRunResult] = useState<RunBatchResult | null>(null);
   const [runError, setRunError] = useState('');
 
@@ -169,6 +181,11 @@ export const App: React.FC = () => {
   const [showJavaSigModal, setShowJavaSigModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showMainPreview, setShowMainPreview] = useState(false);
+  const [showProblemList, setShowProblemList] = useState(false);
+  const [problemList, setProblemList] = useState<ProblemListItem[]>([]);
+  const [problemListLoading, setProblemListLoading] = useState(false);
+  const [problemListError, setProblemListError] = useState('');
+  const [problemStatusMap, setProblemStatusMap] = useState<Record<string, ProblemSolveStatus>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [clockTick, setClockTick] = useState(0);
 
@@ -188,12 +205,38 @@ export const App: React.FC = () => {
   const pushToast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev.slice(-3), { id, text, kind }]);
+    const duration = kind === 'err' ? 6500 : kind === 'warn' ? 5500 : 3200;
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2800);
+    }, duration);
   }, []);
 
-  // Load settings and apply theme
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Catch any unexpected runtime or unhandled promise errors and surface them top-right
+  useEffect(() => {
+    const onError = (ev: ErrorEvent) => {
+      const msg = ev.message || '';
+      if (!msg || /ResizeObserver loop|Script error/i.test(msg)) return;
+      pushToast(msg, 'err');
+    };
+    const onRejection = (ev: PromiseRejectionEvent) => {
+      const raw = ev.reason;
+      const msg = raw instanceof Error ? raw.message : String(raw ?? '');
+      if (!msg || /Canceled|ResizeObserver/i.test(msg)) return;
+      pushToast(msg, 'err');
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, [pushToast]);
+
+  // Load settings and apply theme + live sync with full-page settings tab
   useEffect(() => {
     loadSettings().then(async (loaded) => {
       setSettings(loaded);
@@ -202,6 +245,14 @@ export const App: React.FC = () => {
       const status = await getInitialSyncStatus(loaded);
       setSyncStatus(status);
     });
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
+      const next = { ...DEFAULT_SETTINGS, ...(changes.lf_settings_v1.newValue as UserSettings) };
+      setSettings(next);
+      document.documentElement.setAttribute('data-theme', next.theme);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
 
   useEffect(() => {
@@ -663,40 +714,52 @@ export const App: React.FC = () => {
     [mutateState, pushToast]
   );
 
-  // Handlers: Testcases
+  // Handlers: Testcases (LeetCode style: Case 1..Case 9, max 9)
   const handleAddCase = useCallback(() => {
     const id = `custom-${Date.now()}`;
-    mutateState((prev) => ({
-      ...prev,
-      testcases: [
-        ...prev.testcases,
-        {
-          id,
-          name: `Custom ${prev.testcases.filter((t) => !t.isSample).length + 1}`,
-          input: '',
-          expectedOutput: '',
-          isSample: false,
-        },
-      ],
-    }), true);
+    mutateState((prev) => {
+      if (prev.testcases.length >= 9) return prev;
+      const idx = prev.testcases.length + 1;
+      return {
+        ...prev,
+        testcases: [
+          ...prev.testcases,
+          {
+            id,
+            name: `Case ${idx}`,
+            input: '',
+            expectedOutput: '',
+            isSample: false,
+          },
+        ],
+      };
+    }, true);
     setSelectedCaseId(id);
     setConsoleTab('testcases');
   }, [mutateState]);
 
-  const handleDuplicateCase = useCallback(
-    (tc: TestCase) => {
-      const id = `custom-${Date.now()}`;
-      mutateState((prev) => ({
-        ...prev,
-        testcases: [
-          ...prev.testcases,
-          { ...tc, id, name: `${tc.name} copy`, isSample: false },
-        ],
-      }), true);
-      setSelectedCaseId(id);
-      setConsoleTab('testcases');
+  const handleReplaceAllCases = useCallback(
+    (inputs: string[]) => {
+      const capped = inputs.slice(0, 9);
+      mutateState((prev) => {
+        const next: TestCase[] = capped.map((inp, idx) => {
+          const existing = prev.testcases[idx];
+          const unchanged = existing && existing.input.trim() === inp.trim();
+          return {
+            id: existing?.id ?? `custom-${Date.now()}-${idx}`,
+            name: `Case ${idx + 1}`,
+            input: inp,
+            expectedOutput: unchanged ? existing.expectedOutput : '',
+            isSample: unchanged ? existing.isSample : false,
+          };
+        });
+        if (!next.some((t) => t.id === selectedCaseId)) {
+          setSelectedCaseId(next[0]?.id ?? '');
+        }
+        return { ...prev, testcases: next };
+      }, true);
     },
-    [mutateState]
+    [mutateState, selectedCaseId]
   );
 
   const handleUpdateCase = useCallback(
@@ -712,7 +775,8 @@ export const App: React.FC = () => {
   const handleDeleteCase = useCallback(
     (id: string) => {
       mutateState((prev) => {
-        const next = prev.testcases.filter((t) => t.id !== id);
+        const filtered = prev.testcases.filter((t) => t.id !== id);
+        const next = filtered.map((t, idx) => ({ ...t, name: `Case ${idx + 1}` }));
         if (selectedCaseId === id) {
           setSelectedCaseId(next[0]?.id ?? '');
         }
@@ -722,7 +786,7 @@ export const App: React.FC = () => {
     [mutateState, selectedCaseId]
   );
 
-  // Run Testcases
+  // Run Testcases (fetches real expected outputs from an accepted CF submission when missing)
   const runCases = useCallback(
     async (cases: TestCase[]) => {
       const st = stateRef.current;
@@ -733,33 +797,79 @@ export const App: React.FC = () => {
         return;
       }
 
+      const normalizedCases = cases.slice(0, 9).map((tc, idx) => ({
+        ...tc,
+        name: `Case ${idx + 1}`,
+      }));
+
       if (settingsRef.current.hideConsolePane) {
         updateSettings({ hideConsolePane: false });
       }
       setConsoleTab('result');
       setIsRunning(true);
+      setRunStatusText('Running testcases…');
       setRunError('');
       setRunResult(null);
 
       try {
         await persistNow(st, false);
+
+        const needsOracle = normalizedCases.some(
+          (tc) => tc.expectedOutput.trim().length === 0 && tc.input.trim().length > 0
+        );
+        let casesToRun = normalizedCases;
+        let oracleMap: Record<string, import('../shared/types').OracleSourceMeta> = {};
+        let oracleError = '';
+
+        if (needsOracle) {
+          setRunStatusText('Fetching accepted Codeforces output…');
+          const resolved = await resolveCasesWithOracle(
+            p,
+            normalizedCases,
+            settingsRef.current,
+            st.history,
+            isEmbedded ? nonce : undefined
+          );
+          casesToRun = resolved.cases;
+          oracleMap = resolved.oracleMap;
+          oracleError = resolved.oracleError;
+          if (oracleError) {
+            pushToast(oracleError, 'warn');
+          }
+          setRunStatusText('Running your solution…');
+        }
+
         const execCode = getSubmittableCode();
         const res = await executeTestcases(
           st.lang,
           execCode,
-          cases,
+          casesToRun,
           p.timeLimitMs,
           p.memoryLimitMb,
           settingsRef.current
         );
-        setRunResult(res);
+
+        const enrichedResults = res.results.map((r) =>
+          oracleMap[r.testcaseId] ? { ...r, oracleSource: oracleMap[r.testcaseId] } : r
+        );
+        setRunResult({
+          ...res,
+          results: enrichedResults,
+          oracleError: oracleError || undefined,
+        });
+        if (res.compileError) {
+          pushToast('Compilation error — check Test Result for details.', 'err');
+        }
       } catch (err) {
-        setRunError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setRunError(msg);
+        pushToast(msg, 'err');
       } finally {
         setIsRunning(false);
+        setRunStatusText('');
       }
     },
-    [getSubmittableCode, isRunning, persistNow, pushToast, updateSettings]
+    [getSubmittableCode, isEmbedded, isRunning, nonce, persistNow, pushToast, updateSettings]
   );
 
   const handleRunAll = useCallback(() => {
@@ -1041,6 +1151,10 @@ export const App: React.FC = () => {
 
     if (!result.ok) {
       setIsSubmitting(false);
+      pushToast(
+        result.error || 'Submission failed.',
+        result.needsVerification || result.needsLogin ? 'warn' : 'err'
+      );
       setSubmitBanner({
         status: result.needsVerification || result.needsLogin ? 'warn' : 'error',
         message: result.error || 'Submission failed.',
@@ -1217,122 +1331,7 @@ export const App: React.FC = () => {
     }, true);
   }, [mutateState]);
 
-  const handleResetTimer = useCallback(() => {
-    mutateState(
-      (prev) => ({
-        ...prev,
-        timer: { ...prev.timer, elapsedSec: 0, running: false, startedAt: null },
-      }),
-      true
-    );
-  }, [mutateState]);
-
-  const handleToggleTimerMode = useCallback(() => {
-    mutateState(
-      (prev) => ({
-        ...prev,
-        timer: {
-          ...prev.timer,
-          mode: prev.timer.mode === 'stopwatch' ? 'countdown' : 'stopwatch',
-        },
-      }),
-      true
-    );
-  }, [mutateState]);
-
-  // PC Folder actions
-  const handlePickFolder = useCallback(async () => {
-    // Try direct showDirectoryPicker when in standalone top-level extension tab
-    if (!isEmbedded && 'showDirectoryPicker' in window) {
-      try {
-        const picker = (window as unknown as {
-          showDirectoryPicker: (opts?: { mode?: 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
-        }).showDirectoryPicker;
-        const handle = await picker({ mode: 'readwrite' });
-        const { saveDirectoryHandle } = await import('../shared/storage');
-        await saveDirectoryHandle(handle);
-        if (stateRef.current) {
-          const st = await syncProblemToPC(
-            stateRef.current,
-            problemRef.current,
-            settingsRef.current
-          );
-          setSyncStatus(st);
-          pushToast(`Linked & saved to ${handle.name}`, 'ok');
-        }
-        return;
-      } catch (err) {
-        if ((err as DOMException)?.name === 'AbortError') return;
-      }
-    }
-    // Inside embedded iframe, open top-level extension popup window for clean File System Access API picker
-    chrome.runtime.sendMessage({ type: 'OPEN_FOLDER_PICKER' });
-  }, [isEmbedded, pushToast]);
-
-  const handleDisconnectFolder = useCallback(async () => {
-    await clearDirectoryHandle();
-    setSyncStatus({ state: 'idle', label: 'No PC folder linked' });
-    pushToast('PC folder disconnected', 'info');
-  }, [pushToast]);
-
   const activeCodeSnapshot = (st: ProblemState): string => getLangCode(st, st.lang);
-
-  const handlePushGitHubNow = useCallback(async (): Promise<GitHubPushResult> => {
-    const st = stateRef.current;
-    const p = problemRef.current;
-    if (!st || !p) return { ok: false, error: 'No problem loaded.' };
-    if (!settingsRef.current.githubToken.trim()) {
-      const msg = 'Add your GitHub token first in Settings → GitHub';
-      pushToast(msg, 'err');
-      return { ok: false, error: msg };
-    }
-    const rawUserCode = activeCodeSnapshot(st);
-    const fullCode = getSubmittableCode();
-    const compilerId =
-      st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
-    const compilerLabel =
-      getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
-    const latestMatching = st.history.find((h) => h.lang === st.lang);
-    const sub: SubmissionRecord = {
-      id: `manual:${Date.now()}`,
-      cfSubmissionId: latestMatching?.cfSubmissionId ?? null,
-      problemKey: p.key,
-      contestId: p.contestId,
-      problemIndex: p.index,
-      lang: st.lang,
-      compilerId,
-      compilerLabel,
-      verdict: latestMatching?.verdict ?? st.lastVerdict ?? 'PENDING',
-      rawVerdict: latestMatching?.rawVerdict ?? 'MANUAL_SYNC',
-      passedTestCount: latestMatching?.passedTestCount ?? null,
-      timeMs: latestMatching?.timeMs ?? null,
-      memoryKb: latestMatching?.memoryKb ?? null,
-      submittedAt: Date.now(),
-      code: rawUserCode,
-      submittedCode: fullCode,
-      javaMode: st.lang === 'java' ? st.javaMode : undefined,
-      directUrl: latestMatching?.directUrl ?? null,
-      source: 'local',
-    };
-    const res = await pushSubmissionToGitHub({
-      problem: p,
-      state: st,
-      submission: sub,
-      elapsedSec: currentElapsedSec,
-      settings: { ...settingsRef.current, githubEnabled: true, githubOnlyAC: false },
-    });
-    if (res.ok) {
-      pushToast(`Pushed to ${settingsRef.current.githubRepo || 'LeetForces'} on GitHub!`, 'ok');
-    } else {
-      pushToast(`GitHub push failed: ${res.error}`, 'err');
-    }
-    return res;
-  }, [currentElapsedSec, getSubmittableCode, pushToast]);
-
-  const handleSyncNow = useCallback(async () => {
-    if (!stateRef.current) return;
-    await persistNow(stateRef.current, true);
-  }, [persistNow]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -1524,6 +1523,67 @@ export const App: React.FC = () => {
     }
   }, [isEmbedded, nonce]);
 
+  const handleNavigateProblemUrl = useCallback(
+    (targetUrl: string) => {
+      if (isEmbedded) {
+        window.parent.postMessage(
+          { channel: MESSAGE_CHANNEL, nonce, type: 'NAVIGATE_URL', url: targetUrl },
+          '*'
+        );
+      } else {
+        window.location.href = targetUrl;
+      }
+    },
+    [isEmbedded, nonce]
+  );
+
+  // Load cached problem list in background so < / > and Problem List drawer are instant
+  useEffect(() => {
+    if (!problem) return;
+    let cancelled = false;
+    loadCachedProblemList()
+      .then((items) => {
+        if (!cancelled) setProblemList(items);
+      })
+      .catch(() => {
+        // Retry visibly when user opens the drawer
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [problem]);
+
+  const ensureProblemListAndStatus = useCallback(async () => {
+    if (problemList.length === 0) {
+      setProblemListLoading(true);
+      setProblemListError('');
+      try {
+        const items = await loadCachedProblemList();
+        setProblemList(items);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to load problem list.';
+        setProblemListError(msg);
+        pushToast(msg, 'err');
+      } finally {
+        setProblemListLoading(false);
+      }
+    }
+    const handle = settingsRef.current.cfHandle || problemRef.current?.userHandle || null;
+    loadSolveStatusMap(handle)
+      .then((map) => setProblemStatusMap(map))
+      .catch(() => {});
+  }, [problemList.length, pushToast]);
+
+  const handleOpenProblemList = useCallback(() => {
+    setShowProblemList(true);
+    void ensureProblemListAndStatus();
+  }, [ensureProblemListAndStatus]);
+
+  const adjacentProblems = useMemo(() => {
+    if (!problem) return { prevUrl: null, nextUrl: null };
+    return getAdjacentProblems(problemList, problem.contestId, problem.index, problem.siteType);
+  }, [problem, problemList]);
+
   const handleOpenInCodeforces = useCallback(() => {
     const p = problemRef.current;
     if (!p) return;
@@ -1573,14 +1633,39 @@ export const App: React.FC = () => {
         isRunning={isRunning}
         isSubmitting={isSubmitting}
         canSubmitSamePage={isEmbedded}
+        canGoPrev={Boolean(adjacentProblems.prevUrl)}
+        canGoNext={Boolean(adjacentProblems.nextUrl)}
         timer={state.timer}
         displaySeconds={displayTimerSec}
         syncStatus={syncStatus}
+        userHandle={settings.cfHandle || problem.userHandle || null}
+        theme={settings.theme}
+        isEmbedded={isEmbedded}
+        problemUrl={problem.url}
         onRun={handleRunAll}
         onSubmit={() => void handleSubmit()}
         onToggleTimer={handleToggleTimer}
+        onToggleTheme={() => updateSettings({ theme: settings.theme === 'amoled' ? 'light' : 'amoled' })}
         onOpenSettings={() => setShowSettings(true)}
-        onGoProblemset={handleGoProblemset}
+        onOpenNotes={() => {
+          if (settings.hideProblemPane) updateSettings({ hideProblemPane: false });
+          setLeftTab('notes');
+        }}
+        onOpenSubmissions={() => {
+          if (settings.hideProblemPane) updateSettings({ hideProblemPane: false });
+          setLeftTab('submissions');
+        }}
+        onOpenShortcuts={() => setShowShortcuts(true)}
+        onGoHome={() => handleNavigateProblemUrl('https://codeforces.com/')}
+        onOpenProblemList={handleOpenProblemList}
+        onNavigateUrl={handleNavigateProblemUrl}
+        onCloseOverlay={handleCloseOverlay}
+        onGoPrev={() => {
+          if (adjacentProblems.prevUrl) handleNavigateProblemUrl(adjacentProblems.prevUrl);
+        }}
+        onGoNext={() => {
+          if (adjacentProblems.nextUrl) handleNavigateProblemUrl(adjacentProblems.nextUrl);
+        }}
       />
 
       {submitBanner && (
@@ -1741,22 +1826,33 @@ export const App: React.FC = () => {
             }
             activeTab={consoleTab}
             onTabChange={setConsoleTab}
+            signature={state.javaSignature}
             javaMappingHint={
               supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
                 ? formatReturnMappingHintForLang(state.javaSignature, state.lang)
                 : null
             }
-            testcases={state.testcases}
+            testcases={state.testcases.slice(0, 9)}
             selectedCaseId={selectedCaseId}
             onSelectCase={setSelectedCaseId}
             onAddCase={handleAddCase}
-            onDuplicateCase={handleDuplicateCase}
             onUpdateCase={handleUpdateCase}
+            onReplaceAllCases={handleReplaceAllCases}
             onDeleteCase={handleDeleteCase}
-            onRunSingle={(tc) => void runCases([tc])}
             isRunning={isRunning}
+            runStatusText={runStatusText}
             runResult={runResult}
             runError={runError}
+            cfSubmissionsUrl={
+              problem.siteType === 'gym'
+                ? `https://codeforces.com/gym/${problem.contestId}/status`
+                : `https://codeforces.com/problemset/status/${problem.contestId}/problem/${problem.index}`
+            }
+            onSaveManualOracle={async (lang, code) => {
+              await saveManualOracle(problem.key, lang, code, problem.contestId, problem.index);
+              pushToast('Saved reference AC solution. Re-running testcases…', 'ok');
+              handleRunAll();
+            }}
           />
         </div>
       </main>
@@ -1775,7 +1871,6 @@ export const App: React.FC = () => {
       {showSettings && (
         <SettingsModal
           settings={settings}
-          syncStatus={syncStatus}
           activeLang={state.lang}
           compilers={problem.compilers}
           selectedCompilerId={
@@ -1786,7 +1881,6 @@ export const App: React.FC = () => {
           javaMode={getLangMode(state, state.lang)}
           javaSignature={state.javaSignature}
           showMainPreview={showMainPreview}
-          timer={state.timer}
           isEmbedded={isEmbedded}
           onUpdate={updateSettings}
           onCompilerChange={handleCompilerChange}
@@ -1797,28 +1891,67 @@ export const App: React.FC = () => {
           onAutoDetectJavaSig={handleAutoDetectJavaSig}
           onOpenJavaSigModal={() => setShowJavaSigModal(true)}
           onToggleMainPreview={() => setShowMainPreview((v) => !v)}
-          onToggleTimerMode={handleToggleTimerMode}
-          onResetTimer={handleResetTimer}
           onCloseOverlay={handleCloseOverlay}
-          onOpenAbout={() => setShowAbout(true)}
-          onPickFolder={() => void handlePickFolder()}
-          onDisconnectFolder={() => void handleDisconnectFolder()}
-          onSyncNow={() => void handleSyncNow()}
-          onPushGitHubNow={handlePushGitHubNow}
           onClose={() => setShowSettings(false)}
         />
       )}
 
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
 
+      <ProblemListDrawer
+        open={showProblemList}
+        loading={problemListLoading}
+        error={problemListError}
+        problems={problemList}
+        statusMap={problemStatusMap}
+        currentContestId={problem.contestId}
+        currentIndex={problem.index}
+        currentSiteType={problem.siteType}
+        onSelectUrl={handleNavigateProblemUrl}
+        onOpenProblemset={handleGoProblemset}
+        onClose={() => setShowProblemList(false)}
+      />
+
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
-      <div className="lf-toast-wrap">
-        {toasts.map((t) => (
-          <div key={t.id} className={`lf-toast ${t.kind}`}>
-            {t.text}
-          </div>
-        ))}
+      <div className="lf-toast-wrap" role="region" aria-label="Notifications">
+        {toasts.map((t) => {
+          const title =
+            t.kind === 'err'
+              ? 'Error'
+              : t.kind === 'warn'
+              ? 'Notice'
+              : t.kind === 'ok'
+              ? 'Success'
+              : 'Info';
+          return (
+            <div key={t.id} className={`lf-toast ${t.kind}`} role="alert">
+              <span className="lf-toast-ico" aria-hidden="true">
+                {t.kind === 'err' ? (
+                  <AlertCircle size={16} />
+                ) : t.kind === 'warn' ? (
+                  <AlertTriangle size={16} />
+                ) : t.kind === 'ok' ? (
+                  <CheckCircle2 size={16} />
+                ) : (
+                  <Info size={16} />
+                )}
+              </span>
+              <div className="lf-toast-body">
+                <div className="lf-toast-title">{title}</div>
+                <div className="lf-toast-text">{t.text}</div>
+              </div>
+              <button
+                type="button"
+                className="lf-toast-close"
+                aria-label="Dismiss notification"
+                onClick={() => dismissToast(t.id)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

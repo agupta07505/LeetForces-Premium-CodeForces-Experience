@@ -82,7 +82,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
             <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
             <span>About LeetForces</span>
             <span className="lf-badge badge-unrated" style={{ fontSize: 10.5 }}>
-              v1.2.0
+              v1.5.0
             </span>
           </div>
           <button type="button" className="lf-btn lf-btn-icon" onClick={onClose} aria-label="Close">

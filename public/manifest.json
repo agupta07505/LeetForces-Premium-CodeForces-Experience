@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LeetForces — Codeforces to LeetCode IDE",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "description": "Transform Codeforces problems into a LeetCode-style workspace with Monaco Editor, LeetCode-style Java mode, local execution, realtime PC file sync, and same-page submission.",
   "icons": {
     "16": "icons/icon16.png",
@@ -10,14 +10,18 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "LeetForces",
+    "default_title": "LeetForces Settings",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
+  },
+  "options_page": "settings/settings.html",
+  "options_ui": {
+    "page": "settings/settings.html",
+    "open_in_tab": true
   },
   "background": {
     "service_worker": "background.js",
@@ -35,9 +39,136 @@
     "http://localhost/*",
     "https://godbolt.org/*",
     "https://wandbox.org/*",
-    "https://api.github.com/*"
+    "https://api.github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://datasets-server.huggingface.co/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "https://codeforces.com/",
+        "https://codeforces.com/?*",
+        "https://codeforces.com/top",
+        "https://codeforces.com/top?*",
+        "https://codeforces.com/recent-actions",
+        "https://codeforces.com/recent-actions?*",
+        "https://codeforces.com/ratings",
+        "https://codeforces.com/ratings?*",
+        "https://codeforces.com/ratings/page/*",
+        "https://codeforces.com/gyms",
+        "https://codeforces.com/gyms?*",
+        "https://codeforces.com/gyms/page/*",
+        "https://codeforces.com/gym/*",
+        "https://codeforces.com/calendar",
+        "https://codeforces.com/calendar?*",
+        "https://codeforces.com/catalog",
+        "https://codeforces.com/catalog/*",
+        "https://codeforces.com/edu",
+        "https://codeforces.com/edu/courses",
+        "https://codeforces.com/groups",
+        "https://codeforces.com/groups/my",
+        "https://codeforces.com/groups/all",
+        "https://codeforces.com/apiHelp",
+        "https://codeforces.com/apiHelp/*",
+        "https://codeforces.com/help",
+        "https://codeforces.com/help/*",
+        "https://codeforces.com/submissions/*",
+        "https://codeforces.com/contest/*",
+        "https://codeforces.com/problemset",
+        "https://codeforces.com/problemset?*",
+        "https://codeforces.com/problemset/page/*",
+        "https://codeforces.com/problemset/status",
+        "https://codeforces.com/problemset/status?*",
+        "https://codeforces.com/problemset/status/page/*",
+        "https://codeforces.com/problemset/problem/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/problemsets/acmsguru/problem/*",
+        "https://codeforces.com/contests",
+        "https://codeforces.com/contests?*",
+        "https://codeforces.com/contests/page/*",
+        "https://codeforces.com/profile/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/problemset/submit*",
+        "https://codeforces.com/problemset/standings*",
+        "https://codeforces.com/contests/with/*",
+        "https://codeforces.com/contests/writer/*",
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/contest/*/hacks*",
+        "https://codeforces.com/contest/*/room/*",
+        "https://codeforces.com/contest/*/virtual*",
+        "https://codeforces.com/contest/*/problems*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/gym/*/submit*",
+        "https://codeforces.com/gym/*/virtual*",
+        "https://codeforces.com/gym/*/problems*",
+        "https://codeforces.com/gym/*/submission/*",
+        "https://codeforces.com/profile/*/friends*"
+      ],
+      "js": ["early-cloak.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/*"
+      ],
+      "css": ["cf-global.css"],
+      "js": ["cf-global-theme.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/",
+        "https://codeforces.com/?*",
+        "https://codeforces.com/top",
+        "https://codeforces.com/top?*",
+        "https://codeforces.com/recent-actions",
+        "https://codeforces.com/recent-actions?*",
+        "https://codeforces.com/ratings",
+        "https://codeforces.com/ratings?*",
+        "https://codeforces.com/ratings/page/*",
+        "https://codeforces.com/gyms",
+        "https://codeforces.com/gyms?*",
+        "https://codeforces.com/gyms/page/*",
+        "https://codeforces.com/gym/*",
+        "https://codeforces.com/calendar",
+        "https://codeforces.com/calendar?*",
+        "https://codeforces.com/catalog",
+        "https://codeforces.com/catalog/*",
+        "https://codeforces.com/edu",
+        "https://codeforces.com/edu/courses",
+        "https://codeforces.com/groups",
+        "https://codeforces.com/groups/my",
+        "https://codeforces.com/groups/all",
+        "https://codeforces.com/apiHelp",
+        "https://codeforces.com/apiHelp/*",
+        "https://codeforces.com/help",
+        "https://codeforces.com/help/*",
+        "https://codeforces.com/problemset/status",
+        "https://codeforces.com/problemset/status?*",
+        "https://codeforces.com/problemset/status/page/*",
+        "https://codeforces.com/submissions/*",
+        "https://codeforces.com/contest/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/contest/*/problems*",
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/contest/*/hacks*",
+        "https://codeforces.com/contest/*/room/*",
+        "https://codeforces.com/contest/*/virtual*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/contest/*/customtest*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/gym/*/problems*",
+        "https://codeforces.com/gym/*/submit*",
+        "https://codeforces.com/gym/*/virtual*",
+        "https://codeforces.com/gym/*/submission/*",
+        "https://codeforces.com/gym/*/customtest*"
+      ],
+      "js": ["portal-content.js"],
+      "run_at": "document_end"
+    },
     {
       "matches": [
         "https://codeforces.com/problemset/problem/*",
@@ -47,7 +178,7 @@
       ],
       "js": ["page-bridge.js"],
       "world": "MAIN",
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -57,7 +188,7 @@
         "https://codeforces.com/problemsets/acmsguru/problem/*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -72,7 +203,7 @@
         "https://codeforces.com/problemset/standings*"
       ],
       "js": ["problemset-content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -85,7 +216,26 @@
         "https://codeforces.com/contests/writer/*"
       ],
       "js": ["contests-content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/profile/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/profile/*/friends*"
+      ],
+      "js": ["profile-content.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/problemset/submission/*",
+        "https://codeforces.com/gym/*/submission/*"
+      ],
+      "js": ["submission-content.js"],
+      "run_at": "document_end"
     }
   ],
   "web_accessible_resources": [
@@ -94,6 +244,9 @@
         "workspace.html",
         "problemset.html",
         "contests.html",
+        "profile.html",
+        "portal.html",
+        "settings/settings.html",
         "popup.html",
         "folder-picker.html",
         "assets/*",

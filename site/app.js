@@ -2,7 +2,7 @@
   'use strict';
 
   const REPO_URL = 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
-  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.2.0/leetforces-v1.2.0-chrome.zip`;
+  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.5.0/leetforces-v1.5.0-chrome.zip`;
 
   /* ── Theme Toggle ── */
   const root = document.documentElement;
@@ -236,17 +236,17 @@ idx = 1
     {
       slug: 'quick-start',
       title: 'Quick Start',
-      summary: 'Install LeetForces v1.2.0 in Chrome or Chromium in under two minutes.',
+      summary: 'Install LeetForces v1.5.0 in Chrome or Chromium in under two minutes.',
       html: `
         <h1>Quick Start</h1>
-        <p class="doc-lead">Go from a fresh download to a clean, LeetCode-style Codeforces workspace in under two minutes.</p>
+        <p class="doc-lead">Go from a fresh download to a complete LeetCode-style Codeforces experience in under two minutes.</p>
 
-        <h2>Option A — Load the v1.2.0 release</h2>
+        <h2>Option A — Load the v1.5.0 release</h2>
         <ol>
-          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.2.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
+          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.5.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
           <li>Open <code>chrome://extensions</code> in Chrome, Edge, or Brave and turn on <strong>Developer mode</strong>.</li>
           <li>Click <strong>Load unpacked</strong> and select the unzipped folder containing <code>manifest.json</code>.</li>
-          <li>Open any problem on <code>codeforces.com</code> or visit <code>/problemset</code>.</li>
+          <li>Open any page on <code>codeforces.com</code> — Home, Problems, Contests, Gyms, Rankings, Submissions, Calendar, Profile, or any problem IDE.</li>
         </ol>
 
         <h2>Option B — Build from source</h2>
@@ -263,9 +263,10 @@ npm run build</code></pre>
 
         <h2>First run checklist</h2>
         <ul>
-          <li>Sign in to Codeforces in your browser so your handle appears automatically.</li>
-          <li>Click the gear icon inside any problem page to toggle timer, dark mode, or GitHub auto-save.</li>
-          <li>Use the LeetForces logo in the top bar anytime to jump straight to the problemset.</li>
+          <li>Sign in to Codeforces in your browser so your handle, streak, and avatar appear automatically.</li>
+          <li>Click the LeetForces extension icon in Chrome toolbar to open the full-page Settings console (Editor, Runner, PC Sync, GitHub Auto-Save).</li>
+          <li>Click the LeetForces logo in any header bar to jump back to Home (<code>/</code>).</li>
+          <li>For custom testcases without expected outputs, LeetForces automatically checks your local ACs, HuggingFace <code>open-r1</code>, public GitHub mirrors, and same-origin CF submissions — or lets you click <strong>Use as Reference AC</strong> on any visible CF Accepted submission tab.</li>
         </ul>
       `,
     },

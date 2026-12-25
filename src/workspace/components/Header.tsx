@@ -1,12 +1,16 @@
 import React from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   CloudUpload,
+  List,
   Loader2,
   Pause,
   Play,
   Settings,
 } from 'lucide-react';
-import type { SyncStatus, TimerState } from '../../shared/types';
+import type { AppTheme, SyncStatus, TimerState } from '../../shared/types';
+import { ProfileMenu } from './ProfileMenu';
 
 interface HeaderProps {
   hasProblem: boolean;
@@ -14,14 +18,29 @@ interface HeaderProps {
   isRunning: boolean;
   isSubmitting: boolean;
   canSubmitSamePage: boolean;
+  canGoPrev: boolean;
+  canGoNext: boolean;
   timer: TimerState;
   displaySeconds: number;
   syncStatus: SyncStatus;
+  userHandle: string | null;
+  theme: AppTheme;
+  isEmbedded: boolean;
+  problemUrl?: string;
   onRun: () => void;
   onSubmit: () => void;
   onToggleTimer: () => void;
+  onToggleTheme: () => void;
   onOpenSettings: () => void;
-  onGoProblemset: () => void;
+  onOpenNotes: () => void;
+  onOpenSubmissions: () => void;
+  onOpenShortcuts: () => void;
+  onGoHome: () => void;
+  onOpenProblemList: () => void;
+  onNavigateUrl: (url: string) => void;
+  onCloseOverlay: () => void;
+  onGoPrev: () => void;
+  onGoNext: () => void;
 }
 
 function formatClock(totalSec: number): string {
@@ -41,14 +60,29 @@ export const Header: React.FC<HeaderProps> = ({
   isRunning,
   isSubmitting,
   canSubmitSamePage,
+  canGoPrev,
+  canGoNext,
   timer,
   displaySeconds,
   syncStatus,
+  userHandle,
+  theme,
+  isEmbedded,
+  problemUrl,
   onRun,
   onSubmit,
   onToggleTimer,
+  onToggleTheme,
   onOpenSettings,
-  onGoProblemset,
+  onOpenNotes,
+  onOpenSubmissions,
+  onOpenShortcuts,
+  onGoHome,
+  onOpenProblemList,
+  onNavigateUrl,
+  onCloseOverlay,
+  onGoPrev,
+  onGoNext,
 }) => {
   const isOver = timer.mode === 'countdown' && displaySeconds < 0;
   const needsDot =
@@ -61,17 +95,53 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="lf-header-left">
         <button
           type="button"
-          className="lf-brand-btn"
-          onClick={onGoProblemset}
-          title="Go to Codeforces Problemset"
+          className="lf-brand-btn lf-brand-icon-only"
+          onClick={onGoHome}
+          title="LeetForces Home"
+          aria-label="LeetForces Home"
         >
           <img
             src="./icons/icon32.png"
             alt="LeetForces"
             className="lf-brand-img"
           />
-          <span className="lf-hide-mobile">LeetForces</span>
         </button>
+
+        <span className="lf-header-div" aria-hidden="true" />
+
+        <div className="lf-prob-nav">
+          <button
+            type="button"
+            className="lf-prob-list-btn"
+            onClick={onOpenProblemList}
+            title="Open Problem List"
+          >
+            <List size={14} />
+            <span className="lf-hide-mobile">Problem List</span>
+          </button>
+
+          <button
+            type="button"
+            className="lf-prob-arrow-btn"
+            disabled={!canGoPrev}
+            onClick={onGoPrev}
+            title="Previous problem"
+            aria-label="Previous problem"
+          >
+            <ChevronLeft size={15} />
+          </button>
+
+          <button
+            type="button"
+            className="lf-prob-arrow-btn"
+            disabled={!canGoNext}
+            onClick={onGoNext}
+            title="Next problem"
+            aria-label="Next problem"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
       </div>
 
       <div className="lf-header-center">
@@ -105,6 +175,17 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="lf-header-right">
+        <button
+          type="button"
+          className="lf-btn lf-btn-icon lf-settings-btn"
+          onClick={onOpenSettings}
+          title="Editor Settings"
+          aria-label="Editor Settings"
+        >
+          <Settings size={16} />
+          {needsDot && <span className={`lf-status-dot ${syncStatus.state}`} />}
+        </button>
+
         {showTimer && (
           <button
             type="button"
@@ -117,16 +198,18 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <button
-          type="button"
-          className="lf-btn lf-btn-icon lf-settings-btn"
-          onClick={onOpenSettings}
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Settings size={16} />
-          {needsDot && <span className={`lf-status-dot ${syncStatus.state}`} />}
-        </button>
+        <ProfileMenu
+          userHandle={userHandle}
+          theme={theme}
+          isEmbedded={isEmbedded}
+          problemUrl={problemUrl}
+          onToggleTheme={onToggleTheme}
+          onOpenNotes={onOpenNotes}
+          onOpenSubmissions={onOpenSubmissions}
+          onOpenShortcuts={onOpenShortcuts}
+          onNavigateUrl={onNavigateUrl}
+          onCloseOverlay={onCloseOverlay}
+        />
       </div>
     </header>
   );

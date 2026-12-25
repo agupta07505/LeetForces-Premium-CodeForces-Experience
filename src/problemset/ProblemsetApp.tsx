@@ -7,18 +7,16 @@ import {
   ChevronRight,
   ChevronUp,
   CircleDot,
-  ExternalLink,
   Filter,
   Flame,
   Layers,
   Loader2,
-  Moon,
   Search,
   Shuffle,
   Sparkles,
-  Sun,
   Zap,
 } from 'lucide-react';
+import { SiteHeader } from '../shared/components/SiteHeader';
 import { getDifficultyInfo } from '../shared/difficulty';
 import { DEFAULT_SETTINGS, loadRecentProblems, loadSettings, saveSettings } from '../shared/storage';
 import type { UserSettings } from '../shared/types';
@@ -329,50 +327,17 @@ export const ProblemsetApp: React.FC = () => {
 
   return (
     <div className="ps-shell">
-      <header className="lf-header">
-        <div className="lf-header-left">
-          <button
-            type="button"
-            className="lf-brand-btn"
-            onClick={resetFilters}
-            title="LeetForces Problemset"
-          >
-            <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
-            <span>LeetForces</span>
-          </button>
-
-          <nav className="ps-nav">
-            <span className="ps-nav-item active">Problems</span>
-            <a
-              className="ps-nav-item"
-              href="https://codeforces.com/contests"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('https://codeforces.com/contests');
-              }}
-            >
-              Contests
-            </a>
-          </nav>
-        </div>
-
-        <div className="lf-header-right">
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            onClick={() => void toggleTheme()}
-            title={`Switch to ${settings.theme === 'amoled' ? 'Light' : 'AMOLED Dark'} mode`}
-          >
-            {settings.theme === 'amoled' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-          {isEmbedded && settings.showOriginalCFOnProblemset && (
-            <button type="button" className="lf-btn lf-btn-sm" onClick={closeOverlay}>
-              <ExternalLink size={12} />
-              <span className="lf-hide-mobile">Original CF</span>
-            </button>
-          )}
-        </div>
-      </header>
+      <SiteHeader
+        active="problems"
+        theme={settings.theme}
+        userHandle={settings.cfHandle || userHandle}
+        isEmbedded={isEmbedded}
+        showOriginalCF={settings.showOriginalCFOnProblemset}
+        originalUrl="https://codeforces.com/problemset"
+        onNavigate={navigate}
+        onToggleTheme={() => void toggleTheme()}
+        onCloseOverlay={closeOverlay}
+      />
 
       <main className="ps-main">
         {/* Row 1: Topic links with subtle counts + Expand */}

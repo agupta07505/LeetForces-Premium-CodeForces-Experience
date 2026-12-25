@@ -1,0 +1,271 @@
+/* ==========================================================================
+   LeetForces Global Theme — Clean LeetCode Aesthetic for Auxiliary CF Pages
+   Applies to /blog/*, /enter, /register, /settings/*, /groups, /edu/*,
+   /submit, /hacks, /calendar, /catalog, /help, /gym/<id>, etc.
+   ========================================================================== */
+
+html[data-lf-global='1'] {
+  --lfg-bg: #f7f8fa;
+  --lfg-panel: #ffffff;
+  --lfg-elev: #f2f3f5;
+  --lfg-border: #e5e7eb;
+  --lfg-text: #1a1a1a;
+  --lfg-sub: #595959;
+  --lfg-muted: #8c8c8c;
+  --lfg-accent: #1a1a1a;
+  --lfg-link: #0a84ff;
+  --lfg-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif !important;
+  background: var(--lfg-bg) !important;
+  color: var(--lfg-text) !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] {
+  --lfg-bg: #000000;
+  --lfg-panel: #0f0f13;
+  --lfg-elev: #18181f;
+  --lfg-border: #22222b;
+  --lfg-text: #f5f5f7;
+  --lfg-sub: #a1a1aa;
+  --lfg-muted: #71717a;
+  --lfg-accent: #38bdf8;
+  --lfg-link: #60a5fa;
+  --lfg-shadow: none;
+  color-scheme: dark;
+}
+
+html[data-lf-global='1'] body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif !important;
+  background: var(--lfg-bg) !important;
+  color: var(--lfg-text) !important;
+  line-height: 1.5 !important;
+}
+
+html[data-lf-global='1'] #body {
+  max-width: 1240px !important;
+  margin: 0 auto !important;
+  padding: 0 20px !important;
+}
+
+/* Header & Main Menu — clean LeetCode bar */
+html[data-lf-global='1'] #header {
+  background: var(--lfg-panel) !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding: 12px 18px !important;
+  margin-bottom: 14px !important;
+  border-radius: 0 0 12px 12px !important;
+  height: auto !important;
+}
+
+html[data-lf-global='1'] .menu-box,
+html[data-lf-global='1'] .second-level-menu {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  padding: 6px 12px !important;
+  box-shadow: var(--lfg-shadow) !important;
+}
+
+html[data-lf-global='1'] .menu-box .lt,
+html[data-lf-global='1'] .menu-box .rt,
+html[data-lf-global='1'] .menu-box .lb,
+html[data-lf-global='1'] .menu-box .rb,
+html[data-lf-global='1'] .roundbox .lt,
+html[data-lf-global='1'] .roundbox .rt,
+html[data-lf-global='1'] .roundbox .lb,
+html[data-lf-global='1'] .roundbox .rb,
+html[data-lf-global='1'] .datatable .lt,
+html[data-lf-global='1'] .datatable .rt,
+html[data-lf-global='1'] .datatable .lb,
+html[data-lf-global='1'] .datatable .rb {
+  display: none !important;
+}
+
+html[data-lf-global='1'] .main-menu-list li a {
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  color: var(--lfg-sub) !important;
+  padding: 5px 10px !important;
+  border-radius: 7px !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
+}
+
+html[data-lf-global='1'] .main-menu-list li a:hover {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  text-decoration: none !important;
+}
+
+html[data-lf-global='1'] .main-menu-list li.current a {
+  color: var(--lfg-text) !important;
+  border-bottom: 2px solid var(--lfg-accent) !important;
+  border-radius: 0 !important;
+}
+
+/* Cards, Blog Topics, Sidebar Boxes */
+html[data-lf-global='1'] .roundbox,
+html[data-lf-global='1'] .topic,
+html[data-lf-global='1'] .comment-table {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--lfg-shadow) !important;
+  color: var(--lfg-text) !important;
+}
+
+html[data-lf-global='1'] .topic {
+  padding: 18px 20px !important;
+  margin-bottom: 16px !important;
+}
+
+html[data-lf-global='1'] .topic .title a {
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  color: var(--lfg-text) !important;
+  text-decoration: none !important;
+}
+
+html[data-lf-global='1'] .topic .title a:hover {
+  color: var(--lfg-link) !important;
+}
+
+html[data-lf-global='1'] .topic .content {
+  border-left: 3px solid var(--lfg-border) !important;
+  color: var(--lfg-text) !important;
+}
+
+html[data-lf-global='1'] .topic .bottom-links {
+  background: var(--lfg-elev) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  border: none !important;
+}
+
+html[data-lf-global='1'] .caption.titled {
+  background: transparent !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  color: var(--lfg-text) !important;
+  font-weight: 700 !important;
+  padding: 10px 12px 8px !important;
+}
+
+/* Tables */
+html[data-lf-global='1'] .datatable {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: var(--lfg-shadow) !important;
+}
+
+html[data-lf-global='1'] .datatable table th {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-sub) !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  border: none !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding: 10px 12px !important;
+}
+
+html[data-lf-global='1'] .datatable table td {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border: none !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding: 9px 12px !important;
+}
+
+html[data-lf-global='1'] .datatable table tr.dark td {
+  background: var(--lfg-bg) !important;
+}
+
+/* Inputs, Selects & Buttons */
+html[data-lf-global='1'] input[type='text'],
+html[data-lf-global='1'] input[type='password'],
+html[data-lf-global='1'] input[type='email'],
+html[data-lf-global='1'] input[type='search'],
+html[data-lf-global='1'] textarea,
+html[data-lf-global='1'] select {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  font-family: inherit !important;
+  outline: none !important;
+}
+
+html[data-lf-global='1'] input[type='text']:focus,
+html[data-lf-global='1'] input[type='password']:focus,
+html[data-lf-global='1'] textarea:focus,
+html[data-lf-global='1'] select:focus {
+  border-color: var(--lfg-link) !important;
+}
+
+html[data-lf-global='1'] input[type='submit'],
+html[data-lf-global='1'] input[type='button'],
+html[data-lf-global='1'] button:not([class*='leetforces']) {
+  border-radius: 8px !important;
+  font-family: inherit !important;
+  font-weight: 600 !important;
+  padding: 6px 14px !important;
+  border: 1px solid var(--lfg-border) !important;
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  cursor: pointer !important;
+}
+
+html[data-lf-global='1'] input[type='submit'] {
+  background: #1a1a1a !important;
+  color: #ffffff !important;
+  border-color: #1a1a1a !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] input[type='submit'] {
+  background: #38bdf8 !important;
+  color: #000000 !important;
+  border-color: #38bdf8 !important;
+}
+
+/* Auth box (/enter & /register) */
+html[data-lf-global='1'] .enterForm,
+html[data-lf-global='1'] .registrationForm {
+  border-radius: 14px !important;
+  padding: 20px !important;
+}
+
+/* Code / Pre blocks inside blog editorials */
+html[data-lf-global='1'] .ttypography pre,
+html[data-lf-global='1'] .ttypography code {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  border-radius: 6px !important;
+  border-color: var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'] .ttypography a {
+  color: var(--lfg-link) !important;
+}
+
+html[data-lf-global='1'] #footer {
+  border-top: 1px solid var(--lfg-border) !important;
+  color: var(--lfg-muted) !important;
+  background: transparent !important;
+  margin-top: 32px !important;
+  padding: 18px 0 !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] #header img[alt='Codeforces'] {
+  filter: brightness(0.92) contrast(1.05);
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] .lang-chooser,
+html[data-lf-global='1'][data-lf-theme='amoled'] .lang-chooser a,
+html[data-lf-global='1'][data-lf-theme='amoled'] .info,
+html[data-lf-global='1'][data-lf-theme='amoled'] .meta,
+html[data-lf-global='1'][data-lf-theme='amoled'] .notice {
+  color: var(--lfg-sub) !important;
+}

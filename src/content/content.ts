@@ -42,6 +42,34 @@ function initLeetForcesHost() {
   let togglePill: HTMLButtonElement | null = null;
   let cachedProblem: ProblemData | null = null;
   let prevBodyOverflow = '';
+  let activeTheme: 'light' | 'amoled' = 'light';
+
+  function syncHints(autoOpen: boolean, theme: 'light' | 'amoled') {
+    activeTheme = theme;
+    try {
+      window.localStorage.setItem('lf_auto_open', autoOpen ? '1' : '0');
+      window.localStorage.setItem('lf_theme', theme);
+    } catch {
+      // ignore
+    }
+  }
+
+  function removeCloak() {
+    document.getElementById('leetforces-early-cloak')?.remove();
+  }
+
+  function ensureCloak(bg: string) {
+    let style = document.getElementById('leetforces-early-cloak') as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'leetforces-early-cloak';
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = `
+      html, body { background: ${bg} !important; overflow: hidden !important; }
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-open-pill) { visibility: hidden !important; }
+    `;
+  }
 
   function readTokensFromBridge(): Promise<CfTokens> {
     return new Promise((resolve) => {
@@ -543,7 +571,10 @@ function initLeetForcesHost() {
   }
 
   function showOverlay() {
+    const bg = activeTheme === 'amoled' ? '#000000' : '#f0f0f0';
+    ensureCloak(bg);
     if (iframe) {
+      iframe.style.background = bg;
       iframe.style.display = 'block';
       if (togglePill) togglePill.style.display = 'none';
       prevBodyOverflow = document.documentElement.style.overflow;
@@ -553,7 +584,9 @@ function initLeetForcesHost() {
 
     const el = document.createElement('iframe');
     el.id = 'leetforces-workspace-frame';
-    const src = chrome.runtime.getURL(`workspace.html?nonce=${encodeURIComponent(nonce)}&problemKey=${encodeURIComponent(urlInfo.key)}`);
+    const src = chrome.runtime.getURL(
+      `workspace.html?nonce=${encodeURIComponent(nonce)}&problemKey=${encodeURIComponent(urlInfo.key)}&theme=${encodeURIComponent(activeTheme)}`
+    );
     el.src = src;
     el.allow = 'clipboard-read; clipboard-write';
     Object.assign(el.style, {
@@ -563,7 +596,7 @@ function initLeetForcesHost() {
       height: '100vh',
       border: 'none',
       zIndex: '2147483640',
-      background: '#f0f0f0',
+      background: bg,
     });
     document.body.appendChild(el);
     iframe = el;
@@ -574,6 +607,7 @@ function initLeetForcesHost() {
 
   function hideOverlay() {
     if (iframe) iframe.style.display = 'none';
+    removeCloak();
     document.documentElement.style.overflow = prevBodyOverflow || '';
     ensureTogglePill();
     if (togglePill) togglePill.style.display = 'inline-flex';
@@ -620,6 +654,73 @@ function initLeetForcesHost() {
     togglePill = btn;
   }
 
+  async function handleFetchOracleSource(
+    payload: Extract<WorkspaceToHostMessage, { type: 'FETCH_ORACLE_SOURCE' }>['payload']
+  ): Promise<Extract<HostToWorkspaceMessage, { type: 'ORACLE_RESULT' }>['payload']> {
+    let lastStatus = '';
+    for (const cand of payload.candidates.slice(0, 8)) {
+      const urls =
+        payload.siteType === 'gym'
+          ? [`https://codeforces.com/gym/${payload.contestId}/submission/${cand.id}`]
+          : [
+              `https://codeforces.com/contest/${payload.contestId}/submission/${cand.id}`,
+              `https://codeforces.com/problemset/submission/${payload.contestId}/${cand.id}`,
+            ];
+
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
+          if (res.status === 403 || res.status === 429) {
+            lastStatus = `HTTP ${res.status} (verification required)`;
+            continue;
+          }
+          if (!res.ok) {
+            lastStatus = `HTTP ${res.status}`;
+            continue;
+          }
+          const html = await res.text();
+          if (
+            /class=["'][^"']*cf-turnstile/i.test(html) ||
+            /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(html) ||
+            /Attention Required!\s*\|\s*Cloudflare/i.test(html)
+          ) {
+            return {
+              oracle: null,
+              error: 'Codeforces requested human verification before showing accepted submission source.',
+            };
+          }
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const pre =
+            doc.querySelector('#program-source-text') ||
+            doc.querySelector('pre.program-source') ||
+            doc.querySelector('.roundbox pre.prettyprint');
+          const code = (pre?.textContent ?? '').replace(/\r\n/g, '\n').trim();
+          if (code.length < 15) {
+            lastStatus = 'submission source hidden';
+            continue;
+          }
+          const authorEl = doc.querySelector('table.datatable a[href^="/profile/"]');
+          const author = authorEl?.textContent?.trim() || undefined;
+          return {
+            oracle: {
+              submissionId: cand.id,
+              lang: cand.lang,
+              code,
+              author,
+              url,
+            },
+          };
+        } catch (err) {
+          lastStatus = err instanceof Error ? err.message : 'network error';
+        }
+      }
+    }
+    return {
+      oracle: null,
+      error: `Could not load accepted submission source (${lastStatus || 'hidden by contest settings'}).`,
+    };
+  }
+
   window.addEventListener('message', async (ev: MessageEvent) => {
     if (!iframe || ev.source !== iframe.contentWindow) return;
     if (ev.origin !== extOrigin) return;
@@ -662,6 +763,17 @@ function initLeetForcesHost() {
       }
       return;
     }
+    if (msg.type === 'FETCH_ORACLE_SOURCE') {
+      const result = await handleFetchOracleSource(msg.payload);
+      postToWorkspace({
+        channel: MESSAGE_CHANNEL,
+        nonce,
+        type: 'ORACLE_RESULT',
+        requestId: msg.requestId,
+        payload: result,
+      });
+      return;
+    }
     if (msg.type === 'SUBMIT_SOLUTION') {
       const result = await handleSubmitSolution(msg.payload);
       postToWorkspace({
@@ -687,12 +799,23 @@ function initLeetForcesHost() {
     return false;
   });
 
+  // Keep localStorage hints synchronized when theme or auto-open changes
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
+    const s = changes.lf_settings_v1.newValue as { autoOpenOnCF?: boolean; theme?: string };
+    syncHints(s.autoOpenOnCF ?? true, s.theme === 'amoled' ? 'amoled' : 'light');
+  });
+
   // Respect user's auto-open preference
   chrome.storage.local.get('lf_settings_v1').then((res) => {
-    const autoOpen = (res.lf_settings_v1 as { autoOpenOnCF?: boolean } | undefined)?.autoOpenOnCF ?? true;
+    const s = res.lf_settings_v1 as { autoOpenOnCF?: boolean; theme?: string } | undefined;
+    const autoOpen = s?.autoOpenOnCF ?? true;
+    const theme = s?.theme === 'amoled' ? 'amoled' : 'light';
+    syncHints(autoOpen, theme);
     if (autoOpen) {
       showOverlay();
     } else {
+      removeCloak();
       ensureTogglePill();
     }
   });
