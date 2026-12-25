@@ -90,7 +90,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           <button
             type="button"
             className="lf-brand-btn"
-            onClick={() => onNavigate('https://codeforces.com/problemset')}
+            onClick={() => onNavigate('https://codeforces.com/')}
             title="LeetForces Home"
           >
             <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />

@@ -1656,7 +1656,7 @@ export const App: React.FC = () => {
           setLeftTab('submissions');
         }}
         onOpenShortcuts={() => setShowShortcuts(true)}
-        onGoProblemset={handleGoProblemset}
+        onGoHome={() => handleNavigateProblemUrl('https://codeforces.com/')}
         onOpenProblemList={handleOpenProblemList}
         onNavigateUrl={handleNavigateProblemUrl}
         onCloseOverlay={handleCloseOverlay}

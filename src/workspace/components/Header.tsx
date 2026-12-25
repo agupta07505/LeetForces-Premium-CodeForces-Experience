@@ -35,7 +35,7 @@ interface HeaderProps {
   onOpenNotes: () => void;
   onOpenSubmissions: () => void;
   onOpenShortcuts: () => void;
-  onGoProblemset: () => void;
+  onGoHome: () => void;
   onOpenProblemList: () => void;
   onNavigateUrl: (url: string) => void;
   onCloseOverlay: () => void;
@@ -77,7 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenNotes,
   onOpenSubmissions,
   onOpenShortcuts,
-  onGoProblemset,
+  onGoHome,
   onOpenProblemList,
   onNavigateUrl,
   onCloseOverlay,
@@ -96,9 +96,9 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           className="lf-brand-btn lf-brand-icon-only"
-          onClick={onGoProblemset}
-          title="Go to Problemset"
-          aria-label="Go to Problemset"
+          onClick={onGoHome}
+          title="LeetForces Home"
+          aria-label="LeetForces Home"
         >
           <img
             src="./icons/icon32.png"

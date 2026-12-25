@@ -154,13 +154,20 @@ export const SettingsApp: React.FC = () => {
     <div className="lf-sp-shell">
       <header className="lf-header lf-sp-header">
         <div className="lf-header-left">
-          <div className="lf-brand">
+          <a
+            className="lf-brand-btn"
+            href="https://codeforces.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="LeetForces Home"
+            style={{ textDecoration: 'none' }}
+          >
             <img src={iconUrl} alt="LeetForces" className="lf-brand-img" />
             <span>LeetForces</span>
             <span className="lf-badge badge-unrated" style={{ fontSize: 10.5 }}>
               Settings
             </span>
-          </div>
+          </a>
           <nav className="ps-nav">
             <a
               className="ps-nav-item"
