@@ -654,6 +654,75 @@ function initLeetForcesHost() {
     togglePill = btn;
   }
 
+  async function handleFetchOracleSource(
+    payload: Extract<WorkspaceToHostMessage, { type: 'FETCH_ORACLE_SOURCE' }>['payload']
+  ): Promise<Extract<HostToWorkspaceMessage, { type: 'ORACLE_RESULT' }>['payload']> {
+    let lastStatus = '';
+    for (const cand of payload.candidates.slice(0, 8)) {
+      const urls =
+        payload.siteType === 'gym'
+          ? [`https://codeforces.com/gym/${payload.contestId}/submission/${cand.id}`]
+          : [
+              `https://codeforces.com/contest/${payload.contestId}/submission/${cand.id}`,
+              `https://codeforces.com/problemset/submission/${payload.contestId}/${cand.id}`,
+            ];
+
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
+          if (res.status === 403 || res.status === 429) {
+            return {
+              oracle: null,
+              error: `Codeforces returned HTTP ${res.status} on submission page (verification required).`,
+            };
+          }
+          if (!res.ok) {
+            lastStatus = `HTTP ${res.status}`;
+            continue;
+          }
+          const html = await res.text();
+          if (
+            /class=["'][^"']*cf-turnstile/i.test(html) ||
+            /<title>\s*Just a moment\.\.\.\s*<\/title>/i.test(html) ||
+            /Attention Required!\s*\|\s*Cloudflare/i.test(html)
+          ) {
+            return {
+              oracle: null,
+              error: 'Codeforces requested human verification before showing accepted submission source.',
+            };
+          }
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const pre =
+            doc.querySelector('#program-source-text') ||
+            doc.querySelector('pre.program-source') ||
+            doc.querySelector('.roundbox pre.prettyprint');
+          const code = (pre?.textContent ?? '').replace(/\r\n/g, '\n').trim();
+          if (code.length < 15) {
+            lastStatus = 'submission source hidden';
+            continue;
+          }
+          const authorEl = doc.querySelector('table.datatable a[href^="/profile/"]');
+          const author = authorEl?.textContent?.trim() || undefined;
+          return {
+            oracle: {
+              submissionId: cand.id,
+              lang: cand.lang,
+              code,
+              author,
+              url,
+            },
+          };
+        } catch (err) {
+          lastStatus = err instanceof Error ? err.message : 'network error';
+        }
+      }
+    }
+    return {
+      oracle: null,
+      error: `Could not load accepted submission source (${lastStatus || 'hidden by contest settings'}).`,
+    };
+  }
+
   window.addEventListener('message', async (ev: MessageEvent) => {
     if (!iframe || ev.source !== iframe.contentWindow) return;
     if (ev.origin !== extOrigin) return;
@@ -694,6 +763,17 @@ function initLeetForcesHost() {
           qForm.style.outline = prevOutline;
         }, 4000);
       }
+      return;
+    }
+    if (msg.type === 'FETCH_ORACLE_SOURCE') {
+      const result = await handleFetchOracleSource(msg.payload);
+      postToWorkspace({
+        channel: MESSAGE_CHANNEL,
+        nonce,
+        type: 'ORACLE_RESULT',
+        requestId: msg.requestId,
+        payload: result,
+      });
       return;
     }
     if (msg.type === 'SUBMIT_SOLUTION') {

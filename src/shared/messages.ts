@@ -16,6 +16,22 @@ export type HostToWorkspaceMessage =
       type: 'SUBMIT_RESULT';
       requestId: string;
       payload: CfSubmitResult;
+    }
+  | {
+      channel: typeof MESSAGE_CHANNEL;
+      nonce: string;
+      type: 'ORACLE_RESULT';
+      requestId: string;
+      payload: {
+        oracle: {
+          submissionId: number;
+          lang: 'java' | 'cpp' | 'python' | 'javascript';
+          code: string;
+          author?: string;
+          url: string;
+        } | null;
+        error?: string;
+      };
     };
 
 export type WorkspaceToHostMessage =
@@ -36,6 +52,18 @@ export type WorkspaceToHostMessage =
         programTypeId: string;
         sourceCode: string;
         userHandle: string | null;
+      };
+    }
+  | {
+      channel: typeof MESSAGE_CHANNEL;
+      nonce: string;
+      type: 'FETCH_ORACLE_SOURCE';
+      requestId: string;
+      payload: {
+        contestId: string;
+        problemIndex: string;
+        siteType: ProblemData['siteType'];
+        candidates: Array<{ id: number; lang: 'java' | 'cpp' | 'python' | 'javascript' }>;
       };
     };
 

@@ -1,6 +1,7 @@
 import type {
   OracleSourceMeta,
   ProblemData,
+  SubmissionRecord,
   SupportedLang,
   TestCase,
   UserSettings,
@@ -8,6 +9,7 @@ import type {
 import { detectLangFromCFName } from './compilers';
 import { executeTestcases } from './runner';
 import type { CfApiSubmission } from './cfApi';
+import { MESSAGE_CHANNEL, type HostToWorkspaceMessage } from './messages';
 
 export interface OracleSolution extends OracleSourceMeta {
   problemKey: string;
@@ -92,7 +94,6 @@ async function loadOutputCache(problemKey: string): Promise<Record<string, strin
 
 async function saveOutputCache(problemKey: string, map: Record<string, string>): Promise<void> {
   try {
-    // Cap size to latest 40 custom inputs per problem
     const entries = Object.entries(map).slice(-40);
     await chrome.storage.local.set({
       [`${ORACLE_OUT_PREFIX}${problemKey}`]: Object.fromEntries(entries),
@@ -102,16 +103,155 @@ async function saveOutputCache(problemKey: string, map: Record<string, string>):
   }
 }
 
-function buildSubmissionUrl(problem: ProblemData, subId: number): string {
-  if (problem.siteType === 'gym') {
-    return `https://codeforces.com/gym/${problem.contestId}/submission/${subId}`;
+function requestOracleViaHost(
+  nonce: string,
+  problem: ProblemData,
+  candidates: Array<{ id: number; lang: SupportedLang }>
+): Promise<{ oracle: OracleSolution | null; error?: string }> {
+  return new Promise((resolve) => {
+    const requestId = `ora_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const timer = window.setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      resolve({ oracle: null, error: 'Timed out fetching accepted submission from Codeforces.' });
+    }, 20000);
+
+    const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== window.parent) return;
+      const msg = ev.data as HostToWorkspaceMessage | undefined;
+      if (
+        !msg ||
+        msg.channel !== MESSAGE_CHANNEL ||
+        msg.nonce !== nonce ||
+        msg.type !== 'ORACLE_RESULT' ||
+        msg.requestId !== requestId
+      ) {
+        return;
+      }
+      window.clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      if (msg.payload.oracle) {
+        resolve({
+          oracle: {
+            problemKey: problem.key,
+            ...msg.payload.oracle,
+            fetchedAt: Date.now(),
+          },
+        });
+      } else {
+        resolve({ oracle: null, error: msg.payload.error });
+      }
+    };
+
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage(
+      {
+        channel: MESSAGE_CHANNEL,
+        nonce,
+        type: 'FETCH_ORACLE_SOURCE',
+        requestId,
+        payload: {
+          contestId: problem.contestId,
+          problemIndex: problem.index,
+          siteType: problem.siteType,
+          candidates,
+        },
+      },
+      '*'
+    );
+  });
+}
+
+async function fetchOracleDirect(
+  problem: ProblemData,
+  candidates: Array<{ id: number; lang: SupportedLang }>
+): Promise<{ oracle: OracleSolution | null; error?: string }> {
+  let lastStatus = '';
+  for (const cand of candidates.slice(0, 8)) {
+    const urls =
+      problem.siteType === 'gym'
+        ? [`https://codeforces.com/gym/${problem.contestId}/submission/${cand.id}`]
+        : [
+            `https://codeforces.com/contest/${problem.contestId}/submission/${cand.id}`,
+            `https://codeforces.com/problemset/submission/${problem.contestId}/${cand.id}`,
+          ];
+
+    for (const url of urls) {
+      try {
+        const res = await fetchWithTimeout(url, 9000);
+        if (res.status === 403 || res.status === 429) {
+          return {
+            oracle: null,
+            error: `Codeforces returned HTTP ${res.status} on submission page (verification required).`,
+          };
+        }
+        if (!res.ok) {
+          lastStatus = `HTTP ${res.status}`;
+          continue;
+        }
+        const html = await res.text();
+        if (isChallengePage(html)) {
+          return {
+            oracle: null,
+            error: 'Codeforces requested human verification before showing accepted submission source.',
+          };
+        }
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const pre =
+          doc.querySelector('#program-source-text') ||
+          doc.querySelector('pre.program-source') ||
+          doc.querySelector('.roundbox pre.prettyprint');
+        const code = (pre?.textContent ?? '').replace(/\r\n/g, '\n').trim();
+        if (code.length < 15) {
+          lastStatus = 'submission source hidden';
+          continue;
+        }
+        const authorEl = doc.querySelector('table.datatable a[href^="/profile/"]');
+        const author = authorEl?.textContent?.trim() || undefined;
+        return {
+          oracle: {
+            problemKey: problem.key,
+            submissionId: cand.id,
+            lang: cand.lang,
+            code,
+            author,
+            url,
+            fetchedAt: Date.now(),
+          },
+        };
+      } catch (err) {
+        lastStatus = err instanceof Error ? err.message : 'network error';
+      }
+    }
   }
-  return `https://codeforces.com/contest/${problem.contestId}/submission/${subId}`;
+  return {
+    oracle: null,
+    error: `Could not load accepted submission source (${lastStatus || 'hidden by contest settings'}).`,
+  };
 }
 
 export async function fetchAcceptedOracle(
-  problem: ProblemData
+  problem: ProblemData,
+  localHistory: SubmissionRecord[] = [],
+  hostNonce?: string
 ): Promise<{ oracle: OracleSolution | null; error?: string }> {
+  // 1. Reuse user's own local Accepted submission first (instant, 100% private & guaranteed)
+  const localAc = localHistory.find(
+    (h) => h.verdict === 'AC' && (h.submittedCode || h.code).trim().length > 10
+  );
+  if (localAc) {
+    return {
+      oracle: {
+        problemKey: problem.key,
+        submissionId: localAc.cfSubmissionId ?? 0,
+        lang: localAc.lang,
+        code: localAc.submittedCode || localAc.code,
+        author: problem.userHandle || 'you',
+        url: localAc.directUrl || problem.url,
+        fetchedAt: localAc.submittedAt,
+      },
+    };
+  }
+
   if (problem.siteType === 'acmsguru') {
     return { oracle: null, error: 'Reference solutions are not available for acmsguru problems.' };
   }
@@ -122,7 +262,7 @@ export async function fetchAcceptedOracle(
   let submissions: CfApiSubmission[] = [];
   try {
     const res = await fetchWithTimeout(
-      `https://codeforces.com/api/contest.status?contestId=${encodeURIComponent(problem.contestId)}&from=1&count=120`,
+      `https://codeforces.com/api/contest.status?contestId=${encodeURIComponent(problem.contestId)}&from=1&count=250`,
       10000
     );
     if (!res.ok) {
@@ -148,12 +288,13 @@ export async function fetchAcceptedOracle(
   const candidates = submissions
     .filter((s) => s.verdict === 'OK' && s.problem.index.toUpperCase() === idxUpper)
     .map((s) => ({
-      sub: s,
+      id: s.id,
       lang: isSupportedOracleLang(s.programmingLanguage) ?? detectLangFromCFName(s.programmingLanguage),
       supported: isSupportedOracleLang(s.programmingLanguage) != null,
     }))
     .filter((c) => c.supported)
-    .sort((a, b) => LANG_PRIORITY[a.lang] - LANG_PRIORITY[b.lang] || b.sub.id - a.sub.id);
+    .sort((a, b) => LANG_PRIORITY[a.lang] - LANG_PRIORITY[b.lang] || b.id - a.id)
+    .map(({ id, lang }) => ({ id, lang }));
 
   if (candidates.length === 0) {
     return {
@@ -162,52 +303,16 @@ export async function fetchAcceptedOracle(
     };
   }
 
-  let sawChallenge = false;
-  for (const cand of candidates.slice(0, 4)) {
-    const url = buildSubmissionUrl(problem, cand.sub.id);
-    try {
-      const res = await fetchWithTimeout(url, 9000);
-      if (!res.ok) continue;
-      const html = await res.text();
-      if (isChallengePage(html)) {
-        sawChallenge = true;
-        break;
-      }
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      const pre = doc.querySelector('#program-source-text');
-      const code = (pre?.textContent ?? '').replace(/\r\n/g, '\n').trim();
-      if (code.length < 15) continue;
+  // Prefer same-origin fetch via the Codeforces host content script to avoid cross-origin 403
+  const fetched =
+    hostNonce && window.self !== window.top
+      ? await requestOracleViaHost(hostNonce, problem, candidates)
+      : await fetchOracleDirect(problem, candidates);
 
-      // Best-effort author handle extraction
-      const authorEl = doc.querySelector('table.datatable a[href^="/profile/"]');
-      const author = authorEl?.textContent?.trim() || undefined;
-
-      const oracle: OracleSolution = {
-        problemKey: problem.key,
-        submissionId: cand.sub.id,
-        lang: cand.lang,
-        code,
-        author,
-        url,
-        fetchedAt: Date.now(),
-      };
-      await saveCachedOracle(oracle);
-      return { oracle };
-    } catch {
-      // try next candidate
-    }
+  if (fetched.oracle) {
+    await saveCachedOracle(fetched.oracle);
   }
-
-  if (sawChallenge) {
-    return {
-      oracle: null,
-      error: 'Codeforces requested human verification before showing accepted submission source.',
-    };
-  }
-  return {
-    oracle: null,
-    error: 'Could not read source code of accepted Codeforces submissions (hidden or restricted).',
-  };
+  return fetched;
 }
 
 /**
@@ -217,7 +322,9 @@ export async function fetchAcceptedOracle(
 export async function resolveCasesWithOracle(
   problem: ProblemData,
   cases: TestCase[],
-  settings: UserSettings
+  settings: UserSettings,
+  localHistory: SubmissionRecord[] = [],
+  hostNonce?: string
 ): Promise<{
   cases: TestCase[];
   oracleMap: Record<string, OracleSourceMeta>;
@@ -231,7 +338,7 @@ export async function resolveCasesWithOracle(
   }
 
   const cachedOut = await loadOutputCache(problem.key);
-  const { oracle, error } = await fetchAcceptedOracle(problem);
+  const { oracle, error } = await fetchAcceptedOracle(problem, localHistory, hostNonce);
 
   const oracleMap: Record<string, OracleSourceMeta> = {};
   const meta: OracleSourceMeta | null = oracle

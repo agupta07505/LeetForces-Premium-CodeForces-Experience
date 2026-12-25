@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Info,
   Loader2,
   PanelLeftOpen,
   X,
@@ -133,7 +136,7 @@ import { AboutModal } from './components/AboutModal';
 interface Toast {
   id: number;
   text: string;
-  kind: 'info' | 'ok' | 'err';
+  kind: 'info' | 'ok' | 'warn' | 'err';
 }
 
 interface ActiveSubmitBanner {
@@ -203,10 +206,36 @@ export const App: React.FC = () => {
   const pushToast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setToasts((prev) => [...prev.slice(-3), { id, text, kind }]);
+    const duration = kind === 'err' ? 6500 : kind === 'warn' ? 5500 : 3200;
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2800);
+    }, duration);
   }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  // Catch any unexpected runtime or unhandled promise errors and surface them top-right
+  useEffect(() => {
+    const onError = (ev: ErrorEvent) => {
+      const msg = ev.message || '';
+      if (!msg || /ResizeObserver loop|Script error/i.test(msg)) return;
+      pushToast(msg, 'err');
+    };
+    const onRejection = (ev: PromiseRejectionEvent) => {
+      const raw = ev.reason;
+      const msg = raw instanceof Error ? raw.message : String(raw ?? '');
+      if (!msg || /Canceled|ResizeObserver/i.test(msg)) return;
+      pushToast(msg, 'err');
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, [pushToast]);
 
   // Load settings and apply theme
   useEffect(() => {
@@ -787,10 +816,19 @@ export const App: React.FC = () => {
 
         if (needsOracle) {
           setRunStatusText('Fetching accepted Codeforces output…');
-          const resolved = await resolveCasesWithOracle(p, normalizedCases, settingsRef.current);
+          const resolved = await resolveCasesWithOracle(
+            p,
+            normalizedCases,
+            settingsRef.current,
+            st.history,
+            isEmbedded ? nonce : undefined
+          );
           casesToRun = resolved.cases;
           oracleMap = resolved.oracleMap;
           oracleError = resolved.oracleError;
+          if (oracleError) {
+            pushToast(oracleError, 'warn');
+          }
           setRunStatusText('Running your solution…');
         }
 
@@ -812,14 +850,19 @@ export const App: React.FC = () => {
           results: enrichedResults,
           oracleError: oracleError || undefined,
         });
+        if (res.compileError) {
+          pushToast('Compilation error — check Test Result for details.', 'err');
+        }
       } catch (err) {
-        setRunError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setRunError(msg);
+        pushToast(msg, 'err');
       } finally {
         setIsRunning(false);
         setRunStatusText('');
       }
     },
-    [getSubmittableCode, isRunning, persistNow, pushToast, updateSettings]
+    [getSubmittableCode, isEmbedded, isRunning, nonce, persistNow, pushToast, updateSettings]
   );
 
   const handleRunAll = useCallback(() => {
@@ -1101,6 +1144,10 @@ export const App: React.FC = () => {
 
     if (!result.ok) {
       setIsSubmitting(false);
+      pushToast(
+        result.error || 'Submission failed.',
+        result.needsVerification || result.needsLogin ? 'warn' : 'err'
+      );
       setSubmitBanner({
         status: result.needsVerification || result.needsLogin ? 'warn' : 'error',
         message: result.error || 'Submission failed.',
@@ -1622,7 +1669,9 @@ export const App: React.FC = () => {
         const items = await loadCachedProblemList();
         setProblemList(items);
       } catch (err) {
-        setProblemListError(err instanceof Error ? err.message : 'Unable to load problem list.');
+        const msg = err instanceof Error ? err.message : 'Unable to load problem list.';
+        setProblemListError(msg);
+        pushToast(msg, 'err');
       } finally {
         setProblemListLoading(false);
       }
@@ -1631,7 +1680,7 @@ export const App: React.FC = () => {
     loadSolveStatusMap(handle)
       .then((map) => setProblemStatusMap(map))
       .catch(() => {});
-  }, [problemList.length]);
+  }, [problemList.length, pushToast]);
 
   const handleOpenProblemList = useCallback(() => {
     setShowProblemList(true);
@@ -1956,12 +2005,44 @@ export const App: React.FC = () => {
 
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
-      <div className="lf-toast-wrap">
-        {toasts.map((t) => (
-          <div key={t.id} className={`lf-toast ${t.kind}`}>
-            {t.text}
-          </div>
-        ))}
+      <div className="lf-toast-wrap" role="region" aria-label="Notifications">
+        {toasts.map((t) => {
+          const title =
+            t.kind === 'err'
+              ? 'Error'
+              : t.kind === 'warn'
+              ? 'Notice'
+              : t.kind === 'ok'
+              ? 'Success'
+              : 'Info';
+          return (
+            <div key={t.id} className={`lf-toast ${t.kind}`} role="alert">
+              <span className="lf-toast-ico" aria-hidden="true">
+                {t.kind === 'err' ? (
+                  <AlertCircle size={16} />
+                ) : t.kind === 'warn' ? (
+                  <AlertTriangle size={16} />
+                ) : t.kind === 'ok' ? (
+                  <CheckCircle2 size={16} />
+                ) : (
+                  <Info size={16} />
+                )}
+              </span>
+              <div className="lf-toast-body">
+                <div className="lf-toast-title">{title}</div>
+                <div className="lf-toast-text">{t.text}</div>
+              </div>
+              <button
+                type="button"
+                className="lf-toast-close"
+                aria-label="Dismiss notification"
+                onClick={() => dismissToast(t.id)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
