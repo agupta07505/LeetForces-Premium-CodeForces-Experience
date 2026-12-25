@@ -41,7 +41,10 @@ import { triggerExportWorkspaceJson } from '../../shared/fsSync';
 import { ensureGitHubRepo, verifyGitHubToken, type GitHubPushResult } from '../../shared/githubSync';
 import { getCompilersForLang, LANG_META } from '../../shared/compilers';
 import { getTemplatesForLang } from '../../shared/templates';
-import { formatSignatureSummary } from '../../shared/javaAdapter';
+import {
+  formatSignatureSummaryForLang,
+  supportsLeetCodeMode,
+} from '../../shared/solutionAdapter';
 
 type SettingsTab = 'general' | 'editor' | 'sync' | 'github' | 'shortcuts';
 
@@ -479,88 +482,122 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="lf-setting-card">
-                  <h4>Java (LeetCode-Style Mode)</h4>
-                  <div className="lf-form-grid">
-                    <div className="lf-field">
-                      <label>Current Problem Mode</label>
-                      <select
-                        className="lf-select"
-                        style={{ height: 32 }}
-                        value={javaMode}
-                        onChange={(e) => onJavaModeChange(e.target.value as JavaEditorMode)}
-                      >
-                        <option value="leetcode">LeetCode-style (class Solution)</option>
-                        <option value="classic">Classic Codeforces (Main.java)</option>
-                      </select>
+                {supportsLeetCodeMode(activeLang) && (
+                  <div className="lf-setting-card">
+                    <h4>{LANG_META[activeLang].label} (LeetCode-Style Mode)</h4>
+                    <div className="lf-form-grid">
+                      <div className="lf-field">
+                        <label>Current Problem Mode</label>
+                        <select
+                          className="lf-select"
+                          style={{ height: 32 }}
+                          value={javaMode}
+                          onChange={(e) => onJavaModeChange(e.target.value as JavaEditorMode)}
+                        >
+                          <option value="leetcode">LeetCode-style (class Solution)</option>
+                          <option value="classic">
+                            Classic Codeforces (
+                            {activeLang === 'java'
+                              ? 'Main.java'
+                              : activeLang === 'cpp'
+                              ? 'main()'
+                              : 'script'}
+                            )
+                          </option>
+                        </select>
+                      </div>
+                      <div className="lf-field">
+                        <label>Default for New Problems</label>
+                        <select
+                          className="lf-select"
+                          style={{ height: 32 }}
+                          value={
+                            activeLang === 'java'
+                              ? settings.defaultJavaMode
+                              : activeLang === 'cpp'
+                              ? (settings.defaultCppMode ?? 'leetcode')
+                              : (settings.defaultPythonMode ?? 'leetcode')
+                          }
+                          onChange={(e) => {
+                            const val = e.target.value as JavaEditorMode;
+                            if (activeLang === 'java') onUpdate({ defaultJavaMode: val });
+                            else if (activeLang === 'cpp') onUpdate({ defaultCppMode: val });
+                            else onUpdate({ defaultPythonMode: val });
+                          }}
+                        >
+                          <option value="leetcode">LeetCode-style (class Solution)</option>
+                          <option value="classic">
+                            Classic Codeforces (
+                            {activeLang === 'java'
+                              ? 'Main.java'
+                              : activeLang === 'cpp'
+                              ? 'main()'
+                              : 'script'}
+                            )
+                          </option>
+                        </select>
+                      </div>
                     </div>
-                    <div className="lf-field">
-                      <label>Default for New Problems</label>
-                      <select
-                        className="lf-select"
-                        style={{ height: 32 }}
-                        value={settings.defaultJavaMode}
-                        onChange={(e) =>
-                          onUpdate({ defaultJavaMode: e.target.value as JavaEditorMode })
-                        }
+
+                    {javaSignature && (
+                      <div
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 7,
+                          background: 'var(--bg-code)',
+                          border: '1px solid var(--border)',
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          fontSize: 11.5,
+                          color: 'var(--text-primary)',
+                        }}
                       >
-                        <option value="leetcode">LeetCode-style (class Solution)</option>
-                        <option value="classic">Classic Codeforces (Main.java)</option>
-                      </select>
+                        {formatSignatureSummaryForLang(javaSignature, activeLang)}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="lf-btn"
+                        onClick={() => {
+                          onAutoDetectJavaSig();
+                        }}
+                      >
+                        <Wand2 size={13} />
+                        <span>Auto-detect</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="lf-btn"
+                        onClick={() => {
+                          onClose();
+                          onOpenJavaSigModal();
+                        }}
+                      >
+                        <SlidersHorizontal size={13} />
+                        <span>Customize Signature</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="lf-btn"
+                        onClick={() => {
+                          onToggleMainPreview();
+                          onClose();
+                        }}
+                      >
+                        {showMainPreview ? <EyeOff size={13} /> : <Eye size={13} />}
+                        <span>
+                          {showMainPreview ? 'Hide' : 'Preview'}{' '}
+                          {activeLang === 'java'
+                            ? 'Main.java'
+                            : activeLang === 'cpp'
+                            ? 'main.cpp'
+                            : 'solution.py'}
+                        </span>
+                      </button>
                     </div>
                   </div>
-
-                  {javaSignature && (
-                    <div
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: 7,
-                        background: 'var(--bg-code)',
-                        border: '1px solid var(--border)',
-                        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                        fontSize: 11.5,
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      {formatSignatureSummary(javaSignature)}
-                    </div>
-                  )}
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <button
-                      type="button"
-                      className="lf-btn"
-                      onClick={() => {
-                        onAutoDetectJavaSig();
-                      }}
-                    >
-                      <Wand2 size={13} />
-                      <span>Auto-detect</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="lf-btn"
-                      onClick={() => {
-                        onClose();
-                        onOpenJavaSigModal();
-                      }}
-                    >
-                      <SlidersHorizontal size={13} />
-                      <span>Customize Signature</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="lf-btn"
-                      onClick={() => {
-                        onToggleMainPreview();
-                        onClose();
-                      }}
-                    >
-                      {showMainPreview ? <EyeOff size={13} /> : <Eye size={13} />}
-                      <span>{showMainPreview ? 'Hide Main.java' : 'Preview Main.java'}</span>
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {settings.customTemplates.length > 0 && (
                   <div className="lf-setting-card">

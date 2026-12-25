@@ -2,6 +2,17 @@
 
 All notable changes to **LeetForces** are documented in this file.
 
+## [1.2.0] — 2026-12-25
+
+### Added
+- **LeetCode-Style `class Solution` Mode for C++ & Python 3**: auto-infers method signatures from Codeforces statements and sample testcases just like Java, generates clean boilerplate-free templates (`class Solution` with `vector<T>&` / `List[T]` type hints), and wraps automatically on **Run** and **Submit** (`main.cpp` with fast I/O & `solution.py` with `sys.stdin` token iterator).
+- **Unified Signature Customizer & Wrapper Preview**: Settings → Editor now adapts dynamically to Java, C++, or Python 3 — showing the active language's signature, default mode setting (`LeetCode-style` vs `Classic`), auto-detect button, signature editor with live wrapper preview (`Main.java` / `main.cpp` / `solution.py`), and console output mapping hints.
+- **Unit Tests**: added `tests/solutionAdapter.test.ts` covering C++ and Python template generation, wrapping, boolean mapping, matrices, `double[]`, and preserving custom `main()` / `__main__` code.
+- **Live Site Stats Endpoint (`/api/stats`)**: Vercel serverless endpoint returning live GitHub Release downloads and optional Upstash Redis page view / download click persistence.
+
+### Changed
+- Existing saved problems preserve any previously written custom classic C++ or Python code automatically during upgrade.
+
 ## [1.1.0] — 2026-12-25
 
 ### Added

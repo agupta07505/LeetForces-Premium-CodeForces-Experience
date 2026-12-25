@@ -2,15 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, Wand2, X } from 'lucide-react';
 import type { JavaParamSpec, JavaSignature, JavaTypeName } from '../../shared/types';
 import {
-  buildExecutableJava,
   detectBooleanOutputFormat,
-  generateSolutionTemplate,
   JAVA_PARAM_TYPES,
   JAVA_RETURN_TYPES,
 } from '../../shared/javaAdapter';
+import {
+  buildExecutableForLang,
+  generateSolutionTemplateForLang,
+} from '../../shared/solutionAdapter';
 
 interface JavaSignatureModalProps {
   signature: JavaSignature;
+  activeLang?: 'java' | 'cpp' | 'python';
   sampleOutputs?: string[];
   onSave: (nextSig: JavaSignature, regenerateTemplate: boolean) => void;
   onAutoDetect: () => JavaSignature;
@@ -27,6 +30,7 @@ const BOOL_PRESETS = [
 
 export const JavaSignatureModal: React.FC<JavaSignatureModalProps> = ({
   signature,
+  activeLang = 'java',
   sampleOutputs = [],
   onSave,
   onAutoDetect,
@@ -37,11 +41,15 @@ export const JavaSignatureModal: React.FC<JavaSignatureModalProps> = ({
     params: signature.params.map((p) => ({ ...p })),
   }));
   const [regenTemplate, setRegenTemplate] = useState(true);
+  const langLabel =
+    activeLang === 'cpp' ? 'C++' : activeLang === 'python' ? 'Python' : 'Java';
+  const wrapperFile =
+    activeLang === 'cpp' ? 'main.cpp' : activeLang === 'python' ? 'solution.py' : 'Main.java';
 
   const previewCode = useMemo(() => {
-    const sol = generateSolutionTemplate(draft);
-    return buildExecutableJava(sol, draft);
-  }, [draft]);
+    const sol = generateSolutionTemplateForLang(draft, activeLang);
+    return buildExecutableForLang(sol, draft, activeLang);
+  }, [draft, activeLang]);
 
   const updateParam = (idx: number, patch: Partial<JavaParamSpec>) => {
     setDraft((prev) => ({
@@ -69,7 +77,7 @@ export const JavaSignatureModal: React.FC<JavaSignatureModalProps> = ({
     <div className="lf-modal-backdrop" onClick={onClose}>
       <div className="lf-modal" onClick={(e) => e.stopPropagation()}>
         <div className="lf-modal-header">
-          <span>Customize Java Method Signature</span>
+          <span>Customize Solution Signature ({langLabel})</span>
           <button type="button" className="lf-btn lf-btn-icon" onClick={onClose}>
             <X size={16} />
           </button>
@@ -336,7 +344,7 @@ export const JavaSignatureModal: React.FC<JavaSignatureModalProps> = ({
           )}
 
           <div className="lf-setting-card">
-            <h4>Generated Main.java Wrapper Preview</h4>
+            <h4>Generated {wrapperFile} Wrapper Preview</h4>
             <pre className="lf-pre" style={{ maxHeight: 210, fontSize: 11.5 }}>
               {previewCode}
             </pre>

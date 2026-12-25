@@ -9,7 +9,7 @@ import type {
   UserSettings,
 } from '../../shared/types';
 import { LANG_META } from '../../shared/compilers';
-import { buildExecutableJava } from '../../shared/javaAdapter';
+import { buildExecutableForLang, supportsLeetCodeMode } from '../../shared/solutionAdapter';
 
 interface EditorPaneProps {
   lang: SupportedLang;
@@ -59,10 +59,13 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
     return settings.editorTheme;
   }, [settings.editorTheme, settings.theme]);
 
-  const wrappedJavaPreview = useMemo(() => {
-    if (lang !== 'java' || javaMode !== 'leetcode' || !javaSignature) return '';
-    return buildExecutableJava(code, javaSignature);
+  const wrappedPreview = useMemo(() => {
+    if (!supportsLeetCodeMode(lang) || javaMode !== 'leetcode' || !javaSignature) return '';
+    return buildExecutableForLang(code, javaSignature, lang);
   }, [lang, javaMode, javaSignature, code]);
+
+  const previewFileName =
+    lang === 'java' ? 'Main.java' : lang === 'cpp' ? 'main.cpp' : 'solution.py';
 
   // Initialize Monaco Editor once
   useEffect(() => {
@@ -236,10 +239,10 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
         </span>
       </div>
 
-      {lang === 'java' && javaMode === 'leetcode' && showMainPreview && (
+      {supportsLeetCodeMode(lang) && javaMode === 'leetcode' && showMainPreview && (
         <div className="lf-preview-drawer">
           <div className="lf-preview-header">
-            <span>Generated Main.java Wrapper (used automatically on Run &amp; Submit)</span>
+            <span>Generated {previewFileName} Wrapper (used automatically on Run &amp; Submit)</span>
             <button
               type="button"
               className="lf-btn lf-btn-sm"
@@ -248,7 +251,7 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
               Close
             </button>
           </div>
-          <pre className="lf-preview-code">{wrappedJavaPreview}</pre>
+          <pre className="lf-preview-code">{wrappedPreview}</pre>
         </div>
       )}
     </section>

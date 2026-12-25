@@ -3,6 +3,7 @@ import { getDefaultTemplate } from './templates';
 import { getPreferredCompilerId } from './compilers';
 import { getDifficultyInfo } from './difficulty';
 import { generateSolutionTemplate, inferJavaSignature } from './javaAdapter';
+import { generateCppSolutionTemplate, generatePythonSolutionTemplate } from './solutionAdapter';
 
 const SETTINGS_KEY = 'lf_settings_v1';
 const PROBLEM_PREFIX = 'lf_problem:';
@@ -34,6 +35,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   cfHandle: '',
   defaultLang: 'java',
   defaultJavaMode: 'leetcode',
+  defaultCppMode: 'leetcode',
+  defaultPythonMode: 'leetcode',
   fsSyncEnabled: true,
   fsSyncMode: 'browser-fs',
   customTemplates: [],
@@ -203,10 +206,14 @@ export function createInitialProblemState(
   const javaSig = inferJavaSignature(problem);
   const javaSolutionCode = generateSolutionTemplate(javaSig);
   const javaClassicCode = getDefaultTemplate('java').code;
-  const cppCode = getDefaultTemplate('cpp').code;
-  const pyCode = getDefaultTemplate('python').code;
+  const cppSolutionCode = generateCppSolutionTemplate(javaSig);
+  const cppClassicCode = getDefaultTemplate('cpp').code;
+  const pythonSolutionCode = generatePythonSolutionTemplate(javaSig);
+  const pythonClassicCode = getDefaultTemplate('python').code;
   const jsCode = getDefaultTemplate('javascript').code;
   const diff = getDifficultyInfo(problem.rating);
+  const cppMode = settings.defaultCppMode ?? 'leetcode';
+  const pythonMode = settings.defaultPythonMode ?? 'leetcode';
 
   return {
     problemKey: problem.key,
@@ -231,14 +238,20 @@ export function createInitialProblemState(
     },
     code: {
       java: settings.defaultJavaMode === 'leetcode' ? javaSolutionCode : javaClassicCode,
-      cpp: cppCode,
-      python: pyCode,
+      cpp: cppMode === 'leetcode' ? cppSolutionCode : cppClassicCode,
+      python: pythonMode === 'leetcode' ? pythonSolutionCode : pythonClassicCode,
       javascript: jsCode,
     },
     javaMode: settings.defaultJavaMode,
     javaSolutionCode,
     javaClassicCode,
     javaSignature: javaSig,
+    cppMode,
+    cppSolutionCode,
+    cppClassicCode,
+    pythonMode,
+    pythonSolutionCode,
+    pythonClassicCode,
     testcases: problem.samples.map((s) => ({ ...s })),
     history: [],
     notes: '',

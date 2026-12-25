@@ -2,7 +2,7 @@
   'use strict';
 
   const REPO_URL = 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
-  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.1.0/leetforces-v1.1.0-chrome.zip`;
+  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.2.0/leetforces-v1.2.0-chrome.zip`;
 
   /* ── Theme Toggle ── */
   const root = document.documentElement;
@@ -236,14 +236,14 @@ idx = 1
     {
       slug: 'quick-start',
       title: 'Quick Start',
-      summary: 'Install LeetForces v1.1.0 in Chrome or Chromium in under two minutes.',
+      summary: 'Install LeetForces v1.2.0 in Chrome or Chromium in under two minutes.',
       html: `
         <h1>Quick Start</h1>
         <p class="doc-lead">Go from a fresh download to a clean, LeetCode-style Codeforces workspace in under two minutes.</p>
 
-        <h2>Option A — Load the v1.1.0 release</h2>
+        <h2>Option A — Load the v1.2.0 release</h2>
         <ol>
-          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.1.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
+          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.2.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
           <li>Open <code>chrome://extensions</code> in Chrome, Edge, or Brave and turn on <strong>Developer mode</strong>.</li>
           <li>Click <strong>Load unpacked</strong> and select the unzipped folder containing <code>manifest.json</code>.</li>
           <li>Open any problem on <code>codeforces.com</code> or visit <code>/problemset</code>.</li>
@@ -271,19 +271,19 @@ npm run build</code></pre>
     },
     {
       slug: 'java-mode',
-      title: 'Java Solution Mode',
-      summary: 'Write clean class Solution methods while preserving full Main.java submission compatibility.',
+      title: 'Solution Mode (Java / C++ / Python)',
+      summary: 'Write clean class Solution methods in Java, C++, and Python with automatic I/O wrappers.',
       html: `
-        <h1>Java Solution Mode</h1>
-        <p class="doc-lead">Write LeetCode-style <code>class Solution</code> methods without wrestling with <code>BufferedReader</code> and <code>StringTokenizer</code> boilerplate.</p>
+        <h1>Solution Mode (Java / C++ / Python)</h1>
+        <p class="doc-lead">Write LeetCode-style <code>class Solution</code> methods in <strong>Java</strong>, <strong>C++</strong>, and <strong>Python 3</strong> without wrestling with boilerplate input parsing.</p>
 
         <h2>How it works</h2>
-        <p>When you open a problem in Java, LeetForces inspects the sample input/output format and generates a tailored method signature. On <strong>Run</strong> or <strong>Submit</strong>, your method is automatically wrapped inside a complete <code>Main.java</code> harness.</p>
+        <p>When you open a problem, LeetForces inspects the statement and sample input/output format to infer a tailored method signature. On <strong>Run</strong> or <strong>Submit</strong>, your method is automatically wrapped inside a complete executable (<code>Main.java</code>, <code>main.cpp</code>, or <code>solution.py</code>).</p>
         <ul>
-          <li>Infers primitive, array, string, and boolean return types from sample testcases.</li>
+          <li>Infers single vs multi-testcase (<code>t</code>), primitives, arrays, matrices, grids, edge lists, strings, chars, and boolean return types.</li>
           <li>Preserves exact output casing — automatically detects <code>YES/NO</code>, <code>Yes/No</code>, <code>true/false</code>, and <code>True/False</code>.</li>
-          <li>Customize the method signature anytime in Settings → Java Signature.</li>
-          <li>Switch back to Classic <code>Main.java</code> whenever a problem uses custom interactive I/O.</li>
+          <li>Preview the generated wrapper anytime from <strong>Settings → Editor</strong>.</li>
+          <li>Customize the method signature or switch back to Classic Codeforces I/O per problem or globally.</li>
         </ul>
 
         <h2>Supported types</h2>

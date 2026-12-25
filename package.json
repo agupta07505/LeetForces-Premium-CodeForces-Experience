@@ -1,6 +1,6 @@
 {
   "name": "leetforces",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "LeetForces — Transform Codeforces problem pages into a LeetCode-style IDE with Monaco Editor, LeetCode-style Java support, local execution, realtime PC file sync, and same-page submission.",
@@ -9,7 +9,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "dev": "vite",
-    "test:java-adapter": "node --experimental-strip-types tests/javaAdapter.test.ts"
+    "test:java-adapter": "node --experimental-strip-types tests/javaAdapter.test.ts",
+    "test:solution-adapter": "node --experimental-strip-types tests/solutionAdapter.test.ts"
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.3.1",

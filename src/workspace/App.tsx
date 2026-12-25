@@ -36,12 +36,58 @@ import {
   getInitialSyncStatus,
   syncProblemToPC,
 } from '../shared/fsSync';
+import { inferJavaSignature } from '../shared/javaAdapter';
 import {
-  buildExecutableJava,
-  formatReturnMappingHint,
-  generateSolutionTemplate,
-  inferJavaSignature,
-} from '../shared/javaAdapter';
+  buildExecutableForLang,
+  formatReturnMappingHintForLang,
+  generateCppSolutionTemplate,
+  generatePythonSolutionTemplate,
+  generateSolutionTemplateForLang,
+  supportsLeetCodeMode,
+} from '../shared/solutionAdapter';
+
+function getLangMode(st: ProblemState, lang: SupportedLang): JavaEditorMode {
+  if (lang === 'java') return st.javaMode;
+  if (lang === 'cpp') return st.cppMode ?? 'leetcode';
+  if (lang === 'python') return st.pythonMode ?? 'leetcode';
+  return 'classic';
+}
+
+function getLangCode(st: ProblemState, lang: SupportedLang): string {
+  if (lang === 'java') {
+    return st.javaMode === 'leetcode' ? st.javaSolutionCode : st.javaClassicCode;
+  }
+  if (lang === 'cpp') {
+    return (st.cppMode ?? 'leetcode') === 'leetcode'
+      ? (st.cppSolutionCode ?? st.code.cpp)
+      : (st.cppClassicCode ?? st.code.cpp);
+  }
+  if (lang === 'python') {
+    return (st.pythonMode ?? 'leetcode') === 'leetcode'
+      ? (st.pythonSolutionCode ?? st.code.python)
+      : (st.pythonClassicCode ?? st.code.python);
+  }
+  return st.code[lang];
+}
+
+function patchLangCode(prev: ProblemState, lang: SupportedLang, code: string): Partial<ProblemState> {
+  if (lang === 'java') {
+    return prev.javaMode === 'leetcode'
+      ? { javaSolutionCode: code, code: { ...prev.code, java: code } }
+      : { javaClassicCode: code, code: { ...prev.code, java: code } };
+  }
+  if (lang === 'cpp') {
+    return (prev.cppMode ?? 'leetcode') === 'leetcode'
+      ? { cppSolutionCode: code, code: { ...prev.code, cpp: code } }
+      : { cppClassicCode: code, code: { ...prev.code, cpp: code } };
+  }
+  if (lang === 'python') {
+    return (prev.pythonMode ?? 'leetcode') === 'leetcode'
+      ? { pythonSolutionCode: code, code: { ...prev.code, python: code } }
+      : { pythonClassicCode: code, code: { ...prev.code, python: code } };
+  }
+  return { code: { ...prev.code, [lang]: code } };
+}
 import {
   getCompilersForLang,
   getPreferredCompilerId,
@@ -190,12 +236,23 @@ export const App: React.FC = () => {
             nextComp[l] = getPreferredCompilerId(l, pdata.compilers);
           }
         });
+        const sig = existing.javaSignature ?? inferJavaSignature(pdata);
+        const cppHasCustom =
+          Boolean(existing.cppMode === undefined && existing.code.cpp && !existing.code.cpp.includes('Write your solution here'));
+        const pyHasCustom =
+          Boolean(existing.pythonMode === undefined && existing.code.python && !existing.code.python.includes('Write your solution here'));
         existing = {
           ...existing,
           title: pdata.title,
           rating: pdata.rating ?? existing.rating,
           selectedCompiler: nextComp,
-          javaSignature: existing.javaSignature ?? inferJavaSignature(pdata),
+          javaSignature: sig,
+          cppMode: existing.cppMode ?? (cppHasCustom ? 'classic' : (loadedSettings.defaultCppMode ?? 'leetcode')),
+          cppSolutionCode: existing.cppSolutionCode ?? generateCppSolutionTemplate(sig),
+          cppClassicCode: existing.cppClassicCode ?? (existing.code.cpp || getDefaultTemplate('cpp').code),
+          pythonMode: existing.pythonMode ?? (pyHasCustom ? 'classic' : (loadedSettings.defaultPythonMode ?? 'leetcode')),
+          pythonSolutionCode: existing.pythonSolutionCode ?? generatePythonSolutionTemplate(sig),
+          pythonClassicCode: existing.pythonClassicCode ?? (existing.code.python || getDefaultTemplate('python').code),
         };
       }
 
@@ -384,36 +441,25 @@ export const App: React.FC = () => {
   // Active editor source code
   const activeEditorCode = useMemo(() => {
     if (!state) return '';
-    if (state.lang === 'java') {
-      return state.javaMode === 'leetcode' ? state.javaSolutionCode : state.javaClassicCode;
-    }
-    return state.code[state.lang];
+    return getLangCode(state, state.lang);
   }, [state]);
 
   const getSubmittableCode = useCallback((): string => {
     const st = stateRef.current;
     if (!st) return '';
-    if (st.lang === 'java') {
-      if (st.javaMode === 'leetcode' && st.javaSignature) {
-        return buildExecutableJava(st.javaSolutionCode, st.javaSignature);
-      }
-      return st.javaClassicCode;
+    if (supportsLeetCodeMode(st.lang) && getLangMode(st, st.lang) === 'leetcode' && st.javaSignature) {
+      return buildExecutableForLang(getLangCode(st, st.lang), st.javaSignature, st.lang);
     }
-    return st.code[st.lang];
+    return getLangCode(st, st.lang);
   }, []);
 
-  // Handlers: Editor & Java Mode
+  // Handlers: Editor & Solution Mode (Java / C++ / Python)
   const handleCodeChange = useCallback(
     (code: string) => {
-      mutateState((prev) => {
-        if (prev.lang === 'java') {
-          if (prev.javaMode === 'leetcode') {
-            return { ...prev, javaSolutionCode: code, code: { ...prev.code, java: code } };
-          }
-          return { ...prev, javaClassicCode: code, code: { ...prev.code, java: code } };
-        }
-        return { ...prev, code: { ...prev.code, [prev.lang]: code } };
-      });
+      mutateState((prev) => ({
+        ...prev,
+        ...patchLangCode(prev, prev.lang, code),
+      }));
     },
     [mutateState]
   );
@@ -441,12 +487,25 @@ export const App: React.FC = () => {
   const handleJavaModeChange = useCallback(
     (mode: JavaEditorMode) => {
       mutateState((prev) => {
-        const nextCode = mode === 'leetcode' ? prev.javaSolutionCode : prev.javaClassicCode;
-        return {
-          ...prev,
-          javaMode: mode,
-          code: { ...prev.code, java: nextCode },
-        };
+        if (prev.lang === 'java') {
+          const nextCode = mode === 'leetcode' ? prev.javaSolutionCode : prev.javaClassicCode;
+          return { ...prev, javaMode: mode, code: { ...prev.code, java: nextCode } };
+        }
+        if (prev.lang === 'cpp') {
+          const nextCode =
+            mode === 'leetcode'
+              ? (prev.cppSolutionCode ?? prev.code.cpp)
+              : (prev.cppClassicCode ?? prev.code.cpp);
+          return { ...prev, cppMode: mode, code: { ...prev.code, cpp: nextCode } };
+        }
+        if (prev.lang === 'python') {
+          const nextCode =
+            mode === 'leetcode'
+              ? (prev.pythonSolutionCode ?? prev.code.python)
+              : (prev.pythonClassicCode ?? prev.code.python);
+          return { ...prev, pythonMode: mode, code: { ...prev.code, python: nextCode } };
+        }
+        return prev;
       }, true);
     },
     [mutateState]
@@ -455,13 +514,20 @@ export const App: React.FC = () => {
   const handleApplyTemplate = useCallback(
     (tpl: CodeTemplate) => {
       mutateState((prev) => {
-        const next = {
+        const next: ProblemState = {
           ...prev,
           selectedTemplate: { ...prev.selectedTemplate, [tpl.lang]: tpl.id },
           code: { ...prev.code, [tpl.lang]: tpl.code },
         };
         if (tpl.lang === 'java') {
           next.javaClassicCode = tpl.code;
+          next.javaMode = 'classic';
+        } else if (tpl.lang === 'cpp') {
+          next.cppClassicCode = tpl.code;
+          next.cppMode = 'classic';
+        } else if (tpl.lang === 'python') {
+          next.pythonClassicCode = tpl.code;
+          next.pythonMode = 'classic';
         }
         return next;
       }, true);
@@ -475,12 +541,7 @@ export const App: React.FC = () => {
     if (!st) return;
     const name = window.prompt('Name for this custom template:', `My ${st.lang.toUpperCase()} Template`);
     if (!name?.trim()) return;
-    const code =
-      st.lang === 'java'
-        ? st.javaMode === 'leetcode'
-          ? st.javaSolutionCode
-          : st.javaClassicCode
-        : st.code[st.lang];
+    const code = getLangCode(st, st.lang);
     const tpl: CodeTemplate = {
       id: `custom-${Date.now()}`,
       name: name.trim(),
@@ -496,21 +557,15 @@ export const App: React.FC = () => {
     const p = problemRef.current;
     if (!st || !p) return;
     if (!window.confirm('Reset current editor code to the default template?')) return;
-    const previousCode =
-      st.lang === 'java'
-        ? st.javaMode === 'leetcode'
-          ? st.javaSolutionCode
-          : st.javaClassicCode
-        : st.code[st.lang];
-    if (st.lang === 'java' && st.javaMode === 'leetcode') {
+    const previousCode = getLangCode(st, st.lang);
+    if (supportsLeetCodeMode(st.lang) && getLangMode(st, st.lang) === 'leetcode') {
       const sig = st.javaSignature ?? inferJavaSignature(p);
-      const tpl = generateSolutionTemplate(sig);
+      const tpl = generateSolutionTemplateForLang(sig, st.lang);
       mutateState((prev) => ({
         ...prev,
         javaSignature: sig,
-        javaSolutionCode: tpl,
-        code: { ...prev.code, java: tpl },
-        lastSavedCode: { ...(prev.lastSavedCode ?? {}), java: previousCode },
+        ...patchLangCode(prev, prev.lang, tpl),
+        lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
       }), true);
       pushToast('Code reset — use history icon to retrieve previous code', 'info');
       return;
@@ -519,8 +574,7 @@ export const App: React.FC = () => {
     mutateState(
       (prev) => ({
         ...prev,
-        ...(prev.lang === 'java' ? { javaClassicCode: tpl } : {}),
-        code: { ...prev.code, [prev.lang]: tpl },
+        ...patchLangCode(prev, prev.lang, tpl),
         lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
       }),
       true
@@ -551,26 +605,31 @@ export const App: React.FC = () => {
     }
     mutateState((prev) => ({
       ...prev,
-      code: { ...prev.code, [prev.lang]: prevCode },
-      ...(prev.lang === 'java'
-        ? prev.javaMode === 'leetcode'
-          ? { javaSolutionCode: prevCode }
-          : { javaClassicCode: prevCode }
-        : {}),
+      ...patchLangCode(prev, prev.lang, prevCode),
     }), true);
     pushToast('Retrieved last saved/submitted code', 'ok');
   }, [getLastRetrievableCode, mutateState, pushToast]);
 
   const handleAutoDetectJavaSig = useCallback(() => {
     const p = problemRef.current;
-    if (!p) return;
+    const st = stateRef.current;
+    if (!p || !st) return;
     const sig = inferJavaSignature(p);
-    const sol = generateSolutionTemplate(sig);
+    const javaSol = generateSolutionTemplateForLang(sig, 'java');
+    const cppSol = generateSolutionTemplateForLang(sig, 'cpp');
+    const pySol = generateSolutionTemplateForLang(sig, 'python');
     mutateState((prev) => ({
       ...prev,
       javaSignature: sig,
-      javaSolutionCode: sol,
-      code: { ...prev.code, java: sol },
+      javaSolutionCode: javaSol,
+      cppSolutionCode: cppSol,
+      pythonSolutionCode: pySol,
+      code: {
+        ...prev.code,
+        java: prev.javaMode === 'leetcode' ? javaSol : prev.code.java,
+        cpp: (prev.cppMode ?? 'leetcode') === 'leetcode' ? cppSol : prev.code.cpp,
+        python: (prev.pythonMode ?? 'leetcode') === 'leetcode' ? pySol : prev.code.python,
+      },
     }), true);
     pushToast(`Detected: ${sig.inferredReason}`, 'ok');
   }, [mutateState, pushToast]);
@@ -578,16 +637,28 @@ export const App: React.FC = () => {
   const handleSaveJavaSig = useCallback(
     (nextSig: JavaSignature, regenTemplate: boolean) => {
       mutateState((prev) => {
-        const nextSol = regenTemplate ? generateSolutionTemplate(nextSig) : prev.javaSolutionCode;
+        if (!regenTemplate) {
+          return { ...prev, javaSignature: nextSig };
+        }
+        const javaSol = generateSolutionTemplateForLang(nextSig, 'java');
+        const cppSol = generateSolutionTemplateForLang(nextSig, 'cpp');
+        const pySol = generateSolutionTemplateForLang(nextSig, 'python');
         return {
           ...prev,
           javaSignature: nextSig,
-          javaSolutionCode: nextSol,
-          code: { ...prev.code, java: nextSol },
+          javaSolutionCode: prev.lang === 'java' ? javaSol : prev.javaSolutionCode,
+          cppSolutionCode: prev.lang === 'cpp' ? cppSol : prev.cppSolutionCode,
+          pythonSolutionCode: prev.lang === 'python' ? pySol : prev.pythonSolutionCode,
+          code: {
+            ...prev.code,
+            ...(prev.lang === 'java' && prev.javaMode === 'leetcode' ? { java: javaSol } : {}),
+            ...(prev.lang === 'cpp' && (prev.cppMode ?? 'leetcode') === 'leetcode' ? { cpp: cppSol } : {}),
+            ...(prev.lang === 'python' && (prev.pythonMode ?? 'leetcode') === 'leetcode' ? { python: pySol } : {}),
+          },
         };
       }, true);
       setShowJavaSigModal(false);
-      pushToast('Java method signature updated', 'ok');
+      pushToast('Solution signature updated', 'ok');
     },
     [mutateState, pushToast]
   );
@@ -966,12 +1037,7 @@ export const App: React.FC = () => {
     });
 
     const localId = `local:${Date.now()}`;
-    const rawUserCode =
-      st.lang === 'java'
-        ? st.javaMode === 'leetcode'
-          ? st.javaSolutionCode
-          : st.javaClassicCode
-        : st.code[st.lang];
+    const rawUserCode = getLangCode(st, st.lang);
 
     if (!result.ok) {
       setIsSubmitting(false);
@@ -1209,12 +1275,7 @@ export const App: React.FC = () => {
     pushToast('PC folder disconnected', 'info');
   }, [pushToast]);
 
-  const activeCodeSnapshot = (st: ProblemState): string =>
-    st.lang === 'java'
-      ? st.javaMode === 'leetcode'
-        ? st.javaSolutionCode
-        : st.javaClassicCode
-      : st.code[st.lang];
+  const activeCodeSnapshot = (st: ProblemState): string => getLangCode(st, st.lang);
 
   const handlePushGitHubNow = useCallback(async (): Promise<GitHubPushResult> => {
     const st = stateRef.current;
@@ -1375,12 +1436,7 @@ export const App: React.FC = () => {
       const compilerId = st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
       const compilerLabel =
         getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
-      const rawUserCode =
-        st.lang === 'java'
-          ? st.javaMode === 'leetcode'
-            ? st.javaSolutionCode
-            : st.javaClassicCode
-          : st.code[st.lang];
+      const rawUserCode = getLangCode(st, st.lang);
       mutateState((prev) => ({
         ...prev,
         history: [
@@ -1632,12 +1688,7 @@ export const App: React.FC = () => {
                 mutateState((prev) => ({
                   ...prev,
                   lang,
-                  code: { ...prev.code, [lang]: code },
-                  ...(lang === 'java'
-                    ? prev.javaMode === 'leetcode'
-                      ? { javaSolutionCode: code }
-                      : { javaClassicCode: code }
-                    : {}),
+                  ...patchLangCode(prev, lang, code),
                 }), true);
                 pushToast('Restored submission code to editor', 'ok');
               }}
@@ -1661,7 +1712,7 @@ export const App: React.FC = () => {
             lang={state.lang}
             code={activeEditorCode}
             settings={settings}
-            javaMode={state.javaMode}
+            javaMode={getLangMode(state, state.lang)}
             javaSignature={state.javaSignature}
             showMainPreview={showMainPreview}
             syncStatus={syncStatus}
@@ -1691,8 +1742,8 @@ export const App: React.FC = () => {
             activeTab={consoleTab}
             onTabChange={setConsoleTab}
             javaMappingHint={
-              state.lang === 'java' && state.javaMode === 'leetcode'
-                ? formatReturnMappingHint(state.javaSignature)
+              supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
+                ? formatReturnMappingHintForLang(state.javaSignature, state.lang)
                 : null
             }
             testcases={state.testcases}
@@ -1713,6 +1764,7 @@ export const App: React.FC = () => {
       {showJavaSigModal && state.javaSignature && (
         <JavaSignatureModal
           signature={state.javaSignature}
+          activeLang={supportsLeetCodeMode(state.lang) ? state.lang : 'java'}
           sampleOutputs={problem.samples.map((s) => s.expectedOutput)}
           onSave={handleSaveJavaSig}
           onAutoDetect={() => inferJavaSignature(problem)}
@@ -1731,7 +1783,7 @@ export const App: React.FC = () => {
             getPreferredCompilerId(state.lang, problem.compilers)
           }
           selectedTemplateId={state.selectedTemplate[state.lang]}
-          javaMode={state.javaMode}
+          javaMode={getLangMode(state, state.lang)}
           javaSignature={state.javaSignature}
           showMainPreview={showMainPreview}
           timer={state.timer}

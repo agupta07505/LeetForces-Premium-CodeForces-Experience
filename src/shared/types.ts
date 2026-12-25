@@ -223,6 +223,12 @@ export interface ProblemState {
   javaSolutionCode: string;
   javaClassicCode: string;
   javaSignature: JavaSignature | null;
+  cppMode?: JavaEditorMode;
+  cppSolutionCode?: string;
+  cppClassicCode?: string;
+  pythonMode?: JavaEditorMode;
+  pythonSolutionCode?: string;
+  pythonClassicCode?: string;
   testcases: TestCase[];
   history: SubmissionRecord[];
   notes: string;
@@ -251,6 +257,8 @@ export interface UserSettings {
   cfHandle: string;
   defaultLang: SupportedLang;
   defaultJavaMode: JavaEditorMode;
+  defaultCppMode?: JavaEditorMode;
+  defaultPythonMode?: JavaEditorMode;
   fsSyncEnabled: boolean;
   fsSyncMode: 'browser-fs' | 'companion-fs';
   customTemplates: CodeTemplate[];
