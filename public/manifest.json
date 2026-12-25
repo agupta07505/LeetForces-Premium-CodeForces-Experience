@@ -1,0 +1,97 @@
+{
+  "manifest_version": 3,
+  "name": "LeetForces — Codeforces to LeetCode IDE",
+  "version": "1.0.0",
+  "description": "Transform Codeforces problems into a LeetCode-style workspace with Monaco Editor, LeetCode-style Java mode, local execution, realtime PC file sync, and same-page submission.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LeetForces",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tabs",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://codeforces.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://godbolt.org/*",
+    "https://wandbox.org/*",
+    "https://api.github.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://codeforces.com/problemset/problem/*",
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/problemsets/acmsguru/problem/*"
+      ],
+      "js": ["page-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/problemset/problem/*",
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/problemsets/acmsguru/problem/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/problemset",
+        "https://codeforces.com/problemset?*",
+        "https://codeforces.com/problemset/page/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/problemset/problem/*",
+        "https://codeforces.com/problemset/submit*",
+        "https://codeforces.com/problemset/status*",
+        "https://codeforces.com/problemset/standings*"
+      ],
+      "js": ["problemset-content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "workspace.html",
+        "problemset.html",
+        "popup.html",
+        "folder-picker.html",
+        "assets/*",
+        "icons/*"
+      ],
+      "matches": ["https://codeforces.com/*"]
+    }
+  ],
+  "sandbox": {
+    "pages": ["js-sandbox.html"]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self';"
+  }
+}

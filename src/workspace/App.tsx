@@ -1,0 +1,1773 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  PanelLeftOpen,
+  X,
+  XCircle,
+} from 'lucide-react';
+import type {
+  CfSubmitResult,
+  CodeTemplate,
+  JavaEditorMode,
+  JavaSignature,
+  ProblemData,
+  ProblemState,
+  RunBatchResult,
+  SubmissionRecord,
+  SupportedLang,
+  SyncStatus,
+  TestCase,
+  UserSettings,
+} from '../shared/types';
+import {
+  clearDirectoryHandle,
+  createInitialProblemState,
+  DEFAULT_SETTINGS,
+  loadProblemDataCache,
+  loadProblemState,
+  loadSettings,
+  saveProblemDataCache,
+  saveProblemState,
+  saveSettings,
+} from '../shared/storage';
+import {
+  getInitialSyncStatus,
+  syncProblemToPC,
+} from '../shared/fsSync';
+import {
+  buildExecutableJava,
+  formatReturnMappingHint,
+  generateSolutionTemplate,
+  inferJavaSignature,
+} from '../shared/javaAdapter';
+import {
+  getCompilersForLang,
+  getPreferredCompilerId,
+} from '../shared/compilers';
+import { getDefaultTemplate } from '../shared/templates';
+import {
+  executeTestcases,
+  formatMemory,
+  formatTime,
+} from '../shared/runner';
+import {
+  fetchLatestSubmissionForProblem,
+  fetchProblemRatingFallback,
+  fetchUserProblemSubmissions,
+  formatVerdictLabel,
+  toSubmissionRecord,
+} from '../shared/cfApi';
+import { pushSubmissionToGitHub, type GitHubPushResult } from '../shared/githubSync';
+import {
+  MESSAGE_CHANNEL,
+  type HostToWorkspaceMessage,
+  type WorkspaceToHostMessage,
+} from '../shared/messages';
+import { Header } from './components/Header';
+import { ProblemPane } from './components/ProblemPane';
+import { EditorPane } from './components/EditorPane';
+import { ConsolePane } from './components/ConsolePane';
+import { SplitResizer } from './components/SplitResizer';
+import { JavaSignatureModal } from './components/JavaSignatureModal';
+import { SettingsModal } from './components/SettingsModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { AboutModal } from './components/AboutModal';
+
+interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'ok' | 'err';
+}
+
+interface ActiveSubmitBanner {
+  status: 'pending' | 'ac' | 'wa' | 'tle' | 'mle' | 'ce' | 'error' | 'warn';
+  message: string;
+  directUrl?: string | null;
+  needsVerification?: boolean;
+  needsLogin?: boolean;
+  submittedCode?: string;
+}
+
+export const App: React.FC = () => {
+  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const nonce = params.get('nonce') ?? '';
+  const queryProblemKey = params.get('problemKey') ?? '';
+  const isEmbedded = window.self !== window.top && Boolean(nonce);
+
+  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [problem, setProblem] = useState<ProblemData | null>(null);
+  const [state, setState] = useState<ProblemState | null>(null);
+
+  const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'notes'>('description');
+  const [consoleTab, setConsoleTab] = useState<'testcases' | 'result'>('testcases');
+  const [selectedCaseId, setSelectedCaseId] = useState<string>('');
+
+  const [isRunning, setIsRunning] = useState(false);
+  const [runResult, setRunResult] = useState<RunBatchResult | null>(null);
+  const [runError, setRunError] = useState('');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitBanner, setSubmitBanner] = useState<ActiveSubmitBanner | null>(null);
+  const [isRefreshingHistory, setIsRefreshingHistory] = useState(false);
+
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({
+    state: 'idle',
+    label: 'Browser storage only',
+  });
+
+  const [showSettings, setShowSettings] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showJavaSigModal, setShowJavaSigModal] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
+  const [showMainPreview, setShowMainPreview] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [clockTick, setClockTick] = useState(0);
+
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const rightColRef = useRef<HTMLDivElement | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const submitResolversRef = useRef<Map<string, (res: CfSubmitResult) => void>>(new Map());
+  const stateRef = useRef<ProblemState | null>(null);
+  const problemRef = useRef<ProblemData | null>(null);
+  const settingsRef = useRef<UserSettings>(DEFAULT_SETTINGS);
+
+  stateRef.current = state;
+  problemRef.current = problem;
+  settingsRef.current = settings;
+
+  const pushToast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev.slice(-3), { id, text, kind }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2800);
+  }, []);
+
+  // Load settings and apply theme
+  useEffect(() => {
+    loadSettings().then(async (loaded) => {
+      setSettings(loaded);
+      document.documentElement.setAttribute('data-theme', loaded.theme);
+      setSettingsLoaded(true);
+      const status = await getInitialSyncStatus(loaded);
+      setSyncStatus(status);
+    });
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', settings.theme);
+  }, [settings.theme]);
+
+  const updateSettings = useCallback((patch: Partial<UserSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      void saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  // Hydrate problem state whenever ProblemData arrives
+  const hydrateProblem = useCallback(
+    async (pdata: ProblemData) => {
+      setProblem(pdata);
+      void saveProblemDataCache(pdata);
+
+      const loadedSettings = await loadSettings();
+      let existing = await loadProblemState(pdata.key);
+      if (!existing) {
+        existing = createInitialProblemState(pdata, loadedSettings);
+        await saveProblemState(existing);
+      } else {
+        // Ensure compiler IDs exist for current scraped compiler list
+        const nextComp = { ...existing.selectedCompiler };
+        (['java', 'cpp', 'python', 'javascript'] as SupportedLang[]).forEach((l) => {
+          const valid = getCompilersForLang(l, pdata.compilers);
+          if (!valid.some((c) => c.id === nextComp[l])) {
+            nextComp[l] = getPreferredCompilerId(l, pdata.compilers);
+          }
+        });
+        existing = {
+          ...existing,
+          title: pdata.title,
+          rating: pdata.rating ?? existing.rating,
+          selectedCompiler: nextComp,
+          javaSignature: existing.javaSignature ?? inferJavaSignature(pdata),
+        };
+      }
+
+      // Auto-start timer as soon as a problem is opened (unless already Accepted)
+      if (existing.lastVerdict !== 'AC' && !existing.timer.running) {
+        existing = {
+          ...existing,
+          timer: { ...existing.timer, running: true, startedAt: Date.now() },
+        };
+        await saveProblemState(existing);
+      }
+
+      setState(existing);
+      if (existing.testcases.length > 0) {
+        setSelectedCaseId((prev) =>
+          existing!.testcases.some((t) => t.id === prev) ? prev : existing!.testcases[0].id
+        );
+      }
+
+      // If rating wasn't visible on page (e.g., hidden or live contest), fetch from CF API fallback
+      if (pdata.rating == null && pdata.siteType !== 'gym' && pdata.siteType !== 'acmsguru') {
+        fetchProblemRatingFallback(pdata.contestId, pdata.index).then(({ rating, tags }) => {
+          if (rating != null || tags.length > 0) {
+            setProblem((curr) =>
+              curr && curr.key === pdata.key
+                ? {
+                    ...curr,
+                    rating: curr.rating ?? rating,
+                    tags: curr.tags.length > 0 ? curr.tags : tags,
+                  }
+                : curr
+            );
+            setState((curr) =>
+              curr && curr.problemKey === pdata.key
+                ? { ...curr, rating: curr.rating ?? rating }
+                : curr
+            );
+          }
+        });
+      }
+    },
+    []
+  );
+
+  // Host <-> Workspace communication (embedded mode) or cache hydration (standalone tab)
+  useEffect(() => {
+    if (!isEmbedded) {
+      if (queryProblemKey) {
+        loadProblemDataCache(queryProblemKey).then((cached) => {
+          if (cached) void hydrateProblem(cached);
+        });
+      }
+      return;
+    }
+
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.source !== window.parent) return;
+      const msg = ev.data as HostToWorkspaceMessage | undefined;
+      if (!msg || msg.channel !== MESSAGE_CHANNEL || msg.nonce !== nonce) return;
+
+      if (msg.type === 'PROBLEM_DATA') {
+        void hydrateProblem(msg.payload);
+        return;
+      }
+      if (msg.type === 'SUBMIT_RESULT') {
+        const resolver = submitResolversRef.current.get(msg.requestId);
+        if (resolver) {
+          submitResolversRef.current.delete(msg.requestId);
+          resolver(msg.payload);
+        }
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    const ready: WorkspaceToHostMessage = {
+      channel: MESSAGE_CHANNEL,
+      nonce,
+      type: 'WORKSPACE_READY',
+    };
+    window.parent.postMessage(ready, '*');
+
+    return () => {
+      window.removeEventListener('message', onMessage);
+    };
+  }, [isEmbedded, nonce, queryProblemKey, hydrateProblem]);
+
+  // Listen for PC folder handle updates from folder-picker popup window
+  useEffect(() => {
+    const channel = new BroadcastChannel('leetforces-fs');
+    const handleFsEvent = async () => {
+      const status = await getInitialSyncStatus(settingsRef.current);
+      setSyncStatus(status);
+      if (stateRef.current && settingsRef.current.fsSyncEnabled) {
+        const nextStatus = await syncProblemToPC(
+          stateRef.current,
+          problemRef.current,
+          settingsRef.current
+        );
+        setSyncStatus(nextStatus);
+        if (nextStatus.state === 'saved') {
+          pushToast(`Linked & saved to ${nextStatus.folderName}`, 'ok');
+        }
+      }
+    };
+    channel.onmessage = () => {
+      void handleFsEvent();
+    };
+    const runtimeListener = (msg: { type?: string }) => {
+      if (msg?.type === 'FS_HANDLE_UPDATED') void handleFsEvent();
+    };
+    chrome.runtime.onMessage.addListener(runtimeListener);
+    return () => {
+      channel.close();
+      chrome.runtime.onMessage.removeListener(runtimeListener);
+    };
+  }, [pushToast]);
+
+  // Real-time debounced auto-save to browser storage AND PC folder
+  const persistNow = useCallback(
+    async (nextState: ProblemState, showToast = false) => {
+      await saveProblemState(nextState);
+      if (settingsRef.current.fsSyncEnabled) {
+        setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
+        const status = await syncProblemToPC(nextState, problemRef.current, settingsRef.current);
+        setSyncStatus(status);
+        if (showToast) {
+          pushToast(
+            status.state === 'saved' ? `Saved to ${status.folderName}` : `Saved locally (${status.label})`,
+            status.state === 'error' ? 'err' : 'ok'
+          );
+        }
+      } else if (showToast) {
+        pushToast('Saved locally', 'ok');
+      }
+    },
+    [pushToast]
+  );
+
+  const mutateState = useCallback(
+    (updater: (prev: ProblemState) => ProblemState, immediate = false) => {
+      setState((prev) => {
+        if (!prev) return prev;
+        const next = { ...updater(prev), updatedAt: Date.now() };
+        if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+        if (immediate) {
+          void persistNow(next, false);
+        } else {
+          saveTimerRef.current = window.setTimeout(() => {
+            void persistNow(next, false);
+          }, 550);
+        }
+        return next;
+      });
+    },
+    [persistNow]
+  );
+
+  // Timer tick every second while running
+  useEffect(() => {
+    if (!state?.timer.running) return;
+    const id = window.setInterval(() => setClockTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [state?.timer.running]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+    };
+  }, []);
+
+  const currentElapsedSec = useMemo(() => {
+    if (!state) return 0;
+    if (!state.timer.running || !state.timer.startedAt) return state.timer.elapsedSec;
+    return state.timer.elapsedSec + Math.floor((Date.now() - state.timer.startedAt) / 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.timer, clockTick]);
+
+  const displayTimerSec = useMemo(() => {
+    if (!state) return 0;
+    return state.timer.mode === 'countdown'
+      ? state.timer.targetSec - currentElapsedSec
+      : currentElapsedSec;
+  }, [state, currentElapsedSec]);
+
+  // Active editor source code
+  const activeEditorCode = useMemo(() => {
+    if (!state) return '';
+    if (state.lang === 'java') {
+      return state.javaMode === 'leetcode' ? state.javaSolutionCode : state.javaClassicCode;
+    }
+    return state.code[state.lang];
+  }, [state]);
+
+  const getSubmittableCode = useCallback((): string => {
+    const st = stateRef.current;
+    if (!st) return '';
+    if (st.lang === 'java') {
+      if (st.javaMode === 'leetcode' && st.javaSignature) {
+        return buildExecutableJava(st.javaSolutionCode, st.javaSignature);
+      }
+      return st.javaClassicCode;
+    }
+    return st.code[st.lang];
+  }, []);
+
+  // Handlers: Editor & Java Mode
+  const handleCodeChange = useCallback(
+    (code: string) => {
+      mutateState((prev) => {
+        if (prev.lang === 'java') {
+          if (prev.javaMode === 'leetcode') {
+            return { ...prev, javaSolutionCode: code, code: { ...prev.code, java: code } };
+          }
+          return { ...prev, javaClassicCode: code, code: { ...prev.code, java: code } };
+        }
+        return { ...prev, code: { ...prev.code, [prev.lang]: code } };
+      });
+    },
+    [mutateState]
+  );
+
+  const handleLangChange = useCallback(
+    (lang: SupportedLang) => {
+      mutateState((prev) => ({ ...prev, lang }), true);
+    },
+    [mutateState]
+  );
+
+  const handleCompilerChange = useCallback(
+    (compilerId: string) => {
+      mutateState(
+        (prev) => ({
+          ...prev,
+          selectedCompiler: { ...prev.selectedCompiler, [prev.lang]: compilerId },
+        }),
+        true
+      );
+    },
+    [mutateState]
+  );
+
+  const handleJavaModeChange = useCallback(
+    (mode: JavaEditorMode) => {
+      mutateState((prev) => {
+        const nextCode = mode === 'leetcode' ? prev.javaSolutionCode : prev.javaClassicCode;
+        return {
+          ...prev,
+          javaMode: mode,
+          code: { ...prev.code, java: nextCode },
+        };
+      }, true);
+    },
+    [mutateState]
+  );
+
+  const handleApplyTemplate = useCallback(
+    (tpl: CodeTemplate) => {
+      mutateState((prev) => {
+        const next = {
+          ...prev,
+          selectedTemplate: { ...prev.selectedTemplate, [tpl.lang]: tpl.id },
+          code: { ...prev.code, [tpl.lang]: tpl.code },
+        };
+        if (tpl.lang === 'java') {
+          next.javaClassicCode = tpl.code;
+        }
+        return next;
+      }, true);
+      pushToast(`Applied template "${tpl.name}"`, 'ok');
+    },
+    [mutateState, pushToast]
+  );
+
+  const handleSaveCustomTemplate = useCallback(() => {
+    const st = stateRef.current;
+    if (!st) return;
+    const name = window.prompt('Name for this custom template:', `My ${st.lang.toUpperCase()} Template`);
+    if (!name?.trim()) return;
+    const code =
+      st.lang === 'java'
+        ? st.javaMode === 'leetcode'
+          ? st.javaSolutionCode
+          : st.javaClassicCode
+        : st.code[st.lang];
+    const tpl: CodeTemplate = {
+      id: `custom-${Date.now()}`,
+      name: name.trim(),
+      lang: st.lang,
+      code,
+    };
+    updateSettings({ customTemplates: [...settingsRef.current.customTemplates, tpl] });
+    pushToast(`Saved template "${tpl.name}"`, 'ok');
+  }, [updateSettings, pushToast]);
+
+  const handleResetCode = useCallback(() => {
+    const st = stateRef.current;
+    const p = problemRef.current;
+    if (!st || !p) return;
+    if (!window.confirm('Reset current editor code to the default template?')) return;
+    const previousCode =
+      st.lang === 'java'
+        ? st.javaMode === 'leetcode'
+          ? st.javaSolutionCode
+          : st.javaClassicCode
+        : st.code[st.lang];
+    if (st.lang === 'java' && st.javaMode === 'leetcode') {
+      const sig = st.javaSignature ?? inferJavaSignature(p);
+      const tpl = generateSolutionTemplate(sig);
+      mutateState((prev) => ({
+        ...prev,
+        javaSignature: sig,
+        javaSolutionCode: tpl,
+        code: { ...prev.code, java: tpl },
+        lastSavedCode: { ...(prev.lastSavedCode ?? {}), java: previousCode },
+      }), true);
+      pushToast('Code reset — use history icon to retrieve previous code', 'info');
+      return;
+    }
+    const tpl = getDefaultTemplate(st.lang).code;
+    mutateState(
+      (prev) => ({
+        ...prev,
+        ...(prev.lang === 'java' ? { javaClassicCode: tpl } : {}),
+        code: { ...prev.code, [prev.lang]: tpl },
+        lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
+      }),
+      true
+    );
+    pushToast('Code reset — use history icon to retrieve previous code', 'info');
+  }, [mutateState, pushToast]);
+
+  const getLastRetrievableCode = useCallback(
+    (st: ProblemState | null, lang: SupportedLang): string | null => {
+      if (!st) return null;
+      const backup = st.lastSavedCode?.[lang];
+      if (backup && backup.trim().length > 0) return backup;
+      const lastSub = st.history.find(
+        (h) => h.lang === lang && (h.code || h.submittedCode)
+      );
+      return lastSub ? lastSub.code || lastSub.submittedCode : null;
+    },
+    []
+  );
+
+  const handleRetrieveLastCode = useCallback(() => {
+    const st = stateRef.current;
+    if (!st) return;
+    const prevCode = getLastRetrievableCode(st, st.lang);
+    if (!prevCode) {
+      pushToast('No previous code snapshot found for this language', 'info');
+      return;
+    }
+    mutateState((prev) => ({
+      ...prev,
+      code: { ...prev.code, [prev.lang]: prevCode },
+      ...(prev.lang === 'java'
+        ? prev.javaMode === 'leetcode'
+          ? { javaSolutionCode: prevCode }
+          : { javaClassicCode: prevCode }
+        : {}),
+    }), true);
+    pushToast('Retrieved last saved/submitted code', 'ok');
+  }, [getLastRetrievableCode, mutateState, pushToast]);
+
+  const handleAutoDetectJavaSig = useCallback(() => {
+    const p = problemRef.current;
+    if (!p) return;
+    const sig = inferJavaSignature(p);
+    const sol = generateSolutionTemplate(sig);
+    mutateState((prev) => ({
+      ...prev,
+      javaSignature: sig,
+      javaSolutionCode: sol,
+      code: { ...prev.code, java: sol },
+    }), true);
+    pushToast(`Detected: ${sig.inferredReason}`, 'ok');
+  }, [mutateState, pushToast]);
+
+  const handleSaveJavaSig = useCallback(
+    (nextSig: JavaSignature, regenTemplate: boolean) => {
+      mutateState((prev) => {
+        const nextSol = regenTemplate ? generateSolutionTemplate(nextSig) : prev.javaSolutionCode;
+        return {
+          ...prev,
+          javaSignature: nextSig,
+          javaSolutionCode: nextSol,
+          code: { ...prev.code, java: nextSol },
+        };
+      }, true);
+      setShowJavaSigModal(false);
+      pushToast('Java method signature updated', 'ok');
+    },
+    [mutateState, pushToast]
+  );
+
+  // Handlers: Testcases
+  const handleAddCase = useCallback(() => {
+    const id = `custom-${Date.now()}`;
+    mutateState((prev) => ({
+      ...prev,
+      testcases: [
+        ...prev.testcases,
+        {
+          id,
+          name: `Custom ${prev.testcases.filter((t) => !t.isSample).length + 1}`,
+          input: '',
+          expectedOutput: '',
+          isSample: false,
+        },
+      ],
+    }), true);
+    setSelectedCaseId(id);
+    setConsoleTab('testcases');
+  }, [mutateState]);
+
+  const handleDuplicateCase = useCallback(
+    (tc: TestCase) => {
+      const id = `custom-${Date.now()}`;
+      mutateState((prev) => ({
+        ...prev,
+        testcases: [
+          ...prev.testcases,
+          { ...tc, id, name: `${tc.name} copy`, isSample: false },
+        ],
+      }), true);
+      setSelectedCaseId(id);
+      setConsoleTab('testcases');
+    },
+    [mutateState]
+  );
+
+  const handleUpdateCase = useCallback(
+    (id: string, patch: Partial<TestCase>) => {
+      mutateState((prev) => ({
+        ...prev,
+        testcases: prev.testcases.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      }));
+    },
+    [mutateState]
+  );
+
+  const handleDeleteCase = useCallback(
+    (id: string) => {
+      mutateState((prev) => {
+        const next = prev.testcases.filter((t) => t.id !== id);
+        if (selectedCaseId === id) {
+          setSelectedCaseId(next[0]?.id ?? '');
+        }
+        return { ...prev, testcases: next };
+      }, true);
+    },
+    [mutateState, selectedCaseId]
+  );
+
+  // Run Testcases
+  const runCases = useCallback(
+    async (cases: TestCase[]) => {
+      const st = stateRef.current;
+      const p = problemRef.current;
+      if (!st || !p || isRunning) return;
+      if (cases.length === 0) {
+        pushToast('Add at least one testcase first', 'err');
+        return;
+      }
+
+      if (settingsRef.current.hideConsolePane) {
+        updateSettings({ hideConsolePane: false });
+      }
+      setConsoleTab('result');
+      setIsRunning(true);
+      setRunError('');
+      setRunResult(null);
+
+      try {
+        await persistNow(st, false);
+        const execCode = getSubmittableCode();
+        const res = await executeTestcases(
+          st.lang,
+          execCode,
+          cases,
+          p.timeLimitMs,
+          p.memoryLimitMb,
+          settingsRef.current
+        );
+        setRunResult(res);
+      } catch (err) {
+        setRunError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setIsRunning(false);
+      }
+    },
+    [getSubmittableCode, isRunning, persistNow, pushToast, updateSettings]
+  );
+
+  const handleRunAll = useCallback(() => {
+    const st = stateRef.current;
+    if (st) void runCases(st.testcases);
+  }, [runCases]);
+
+  // Sync CF submission history
+  const refreshCfHistory = useCallback(async () => {
+    const p = problemRef.current;
+    const st = stateRef.current;
+    const handle = settingsRef.current.cfHandle || p?.userHandle;
+    if (!p || !st || !handle) {
+      pushToast('Set your Codeforces handle in Settings or log in to Codeforces', 'err');
+      return;
+    }
+    setIsRefreshingHistory(true);
+    try {
+      const fetched = await fetchUserProblemSubmissions(
+        handle,
+        p.contestId,
+        p.index,
+        p.siteType,
+        p.key,
+        30
+      );
+      mutateState((prev) => {
+        const localById = new Map<number, SubmissionRecord>();
+        for (const h of prev.history) {
+          if (h.cfSubmissionId != null) localById.set(h.cfSubmissionId, h);
+        }
+        const mergedCf = fetched.map((f) => {
+          const existing = f.cfSubmissionId != null ? localById.get(f.cfSubmissionId) : undefined;
+          return existing
+            ? {
+                ...f,
+                code: existing.code || f.code,
+                submittedCode: existing.submittedCode || f.submittedCode,
+                javaMode: existing.javaMode,
+              }
+            : f;
+        });
+        const cfIds = new Set(mergedCf.map((x) => x.cfSubmissionId).filter((x) => x != null));
+        const remainingLocal = prev.history.filter(
+          (h) => h.cfSubmissionId == null || !cfIds.has(h.cfSubmissionId)
+        );
+        const combined = [...remainingLocal, ...mergedCf].sort(
+          (a, b) => b.submittedAt - a.submittedAt
+        );
+        const hasAC = combined.some((s) => s.verdict === 'AC');
+        return {
+          ...prev,
+          history: combined.slice(0, 60),
+          lastVerdict: hasAC ? 'AC' : combined[0]?.verdict ?? prev.lastVerdict,
+        };
+      }, true);
+      pushToast(`Synced ${fetched.length} submission(s) from Codeforces`, 'ok');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Failed to sync submissions', 'err');
+    } finally {
+      setIsRefreshingHistory(false);
+    }
+  }, [mutateState, pushToast]);
+
+  // Same-page Submission polling
+  const startVerdictPolling = useCallback(
+    (
+      localId: string,
+      handle: string,
+      previousMaxId: number | null,
+      submittedAtSec: number
+    ) => {
+      let attempts = 0;
+      const maxAttempts = 45;
+
+      const poll = async () => {
+        const p = problemRef.current;
+        if (!p) return;
+        attempts++;
+        try {
+          const sub = await fetchLatestSubmissionForProblem(
+            handle,
+            p.contestId,
+            p.index,
+            p.siteType,
+            previousMaxId,
+            submittedAtSec
+          );
+          if (sub) {
+            const mapped = toSubmissionRecord(sub, p.key, p.siteType, p.contestId, p.index);
+            const isTesting = mapped.verdict === 'TESTING' || mapped.verdict === 'QUEUE';
+
+            mutateState((prev) => {
+              const history = prev.history.map((h) =>
+                h.id === localId
+                  ? {
+                      ...mapped,
+                      id: h.id,
+                      code: h.code,
+                      submittedCode: h.submittedCode,
+                      javaMode: h.javaMode,
+                      compilerId: h.compilerId,
+                    }
+                  : h
+              );
+              const timer =
+                mapped.verdict === 'AC' &&
+                settingsRef.current.autoPauseTimerOnAC &&
+                prev.timer.running
+                  ? {
+                      ...prev.timer,
+                      running: false,
+                      elapsedSec:
+                        prev.timer.elapsedSec +
+                        (prev.timer.startedAt
+                          ? Math.floor((Date.now() - prev.timer.startedAt) / 1000)
+                          : 0),
+                      startedAt: null,
+                    }
+                  : prev.timer;
+
+              return {
+                ...prev,
+                history,
+                timer,
+                lastVerdict:
+                  mapped.verdict === 'AC'
+                    ? 'AC'
+                    : prev.lastVerdict === 'AC'
+                    ? 'AC'
+                    : mapped.verdict,
+              };
+            }, !isTesting);
+
+            const bannerStatus =
+              mapped.verdict === 'AC'
+                ? 'ac'
+                : mapped.verdict === 'TESTING' || mapped.verdict === 'QUEUE'
+                ? 'pending'
+                : mapped.verdict === 'TLE' || mapped.verdict === 'MLE'
+                ? 'tle'
+                : 'wa';
+
+            setSubmitBanner({
+              status: bannerStatus,
+              message: `${formatVerdictLabel(mapped.verdict, mapped.passedTestCount)}${
+                mapped.timeMs != null && !isTesting ? ` · ${formatTime(mapped.timeMs)}` : ''
+              }${mapped.memoryKb != null && !isTesting ? ` · ${formatMemory(mapped.memoryKb)}` : ''}`,
+              directUrl: mapped.directUrl,
+            });
+
+            if (!isTesting) {
+              setIsSubmitting(false);
+              // Automatically save submitted code to GitHub if enabled
+              if (settingsRef.current.githubEnabled && settingsRef.current.githubToken.trim()) {
+                const stNow = stateRef.current;
+                const localEntry = stNow?.history.find((h) => h.id === localId);
+                if (stNow) {
+                  const subForGh: SubmissionRecord = {
+                    ...mapped,
+                    id: localId,
+                    code: localEntry?.code ?? activeCodeSnapshot(stNow),
+                    submittedCode: localEntry?.submittedCode ?? getSubmittableCode(),
+                    javaMode: localEntry?.javaMode ?? (stNow.lang === 'java' ? stNow.javaMode : undefined),
+                    compilerId: localEntry?.compilerId ?? '',
+                  };
+                  const elapsed =
+                    stNow.timer.elapsedSec +
+                    (stNow.timer.running && stNow.timer.startedAt
+                      ? Math.floor((Date.now() - stNow.timer.startedAt) / 1000)
+                      : 0);
+                  void pushSubmissionToGitHub({
+                    problem: p,
+                    state: stNow,
+                    submission: subForGh,
+                    elapsedSec: elapsed,
+                    settings: settingsRef.current,
+                  }).then((ghRes) => {
+                    if (ghRes.ok) {
+                      pushToast(`Saved to GitHub (${settingsRef.current.githubRepo || 'LeetForces'})`, 'ok');
+                    } else if (!ghRes.error?.startsWith('Skipped')) {
+                      pushToast(`GitHub sync failed: ${ghRes.error}`, 'err');
+                    }
+                  });
+                }
+              }
+              return;
+            }
+          } else {
+            setSubmitBanner((prev) => ({
+              status: 'pending',
+              message: `Submitted! Waiting for Codeforces judge (${attempts * 2}s)…`,
+              directUrl: prev?.directUrl,
+            }));
+          }
+        } catch {
+          // keep polling briefly despite transient network errors
+        }
+
+        if (attempts < maxAttempts) {
+          pollTimerRef.current = window.setTimeout(poll, 2000);
+        } else {
+          setIsSubmitting(false);
+          setSubmitBanner((prev) => ({
+            status: 'warn',
+            message: 'Submission sent, but live verdict polling timed out. Click Sync in Submissions.',
+            directUrl: prev?.directUrl,
+          }));
+        }
+      };
+
+      pollTimerRef.current = window.setTimeout(poll, 1600);
+    },
+    [mutateState]
+  );
+
+  // Submit directly from the same page!
+  const handleSubmit = useCallback(async () => {
+    const st = stateRef.current;
+    const p = problemRef.current;
+    if (!st || !p || isSubmitting) return;
+
+    const fullCode = getSubmittableCode();
+    const compilerId =
+      st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
+    const compilerLabel =
+      getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
+
+    if (!isEmbedded) {
+      try {
+        await navigator.clipboard.writeText(fullCode);
+      } catch {
+        // ignore
+      }
+      window.open(p.submitUrl, '_blank', 'noopener,noreferrer');
+      pushToast('Standalone tab: code copied & Codeforces submit opened', 'info');
+      return;
+    }
+
+    if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+    setIsSubmitting(true);
+    setSubmitBanner({
+      status: 'pending',
+      message: `Submitting ${compilerLabel} directly to Codeforces…`,
+    });
+
+    await persistNow(st, false);
+
+    const requestId = `sub_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const submittedAtSec = Math.floor(Date.now() / 1000);
+    const result = await new Promise<CfSubmitResult>((resolve) => {
+      submitResolversRef.current.set(requestId, resolve);
+      const msg: WorkspaceToHostMessage = {
+        channel: MESSAGE_CHANNEL,
+        nonce,
+        type: 'SUBMIT_SOLUTION',
+        requestId,
+        payload: {
+          contestId: p.contestId,
+          problemIndex: p.index,
+          siteType: p.siteType,
+          programTypeId: compilerId,
+          sourceCode: fullCode,
+          userHandle: settingsRef.current.cfHandle || p.userHandle,
+        },
+      };
+      window.parent.postMessage(msg, '*');
+
+      window.setTimeout(() => {
+        if (submitResolversRef.current.has(requestId)) {
+          submitResolversRef.current.delete(requestId);
+          resolve({ ok: false, error: 'Submission request timed out.' });
+        }
+      }, 30000);
+    });
+
+    const localId = `local:${Date.now()}`;
+    const rawUserCode =
+      st.lang === 'java'
+        ? st.javaMode === 'leetcode'
+          ? st.javaSolutionCode
+          : st.javaClassicCode
+        : st.code[st.lang];
+
+    if (!result.ok) {
+      setIsSubmitting(false);
+      setSubmitBanner({
+        status: result.needsVerification || result.needsLogin ? 'warn' : 'error',
+        message: result.error || 'Submission failed.',
+        needsVerification: result.needsVerification,
+        needsLogin: result.needsLogin,
+        submittedCode: fullCode,
+      });
+      mutateState((prev) => ({
+        ...prev,
+        history: [
+          {
+            id: localId,
+            cfSubmissionId: null,
+            problemKey: p.key,
+            contestId: p.contestId,
+            problemIndex: p.index,
+            lang: st.lang,
+            compilerId,
+            compilerLabel,
+            verdict: 'ERROR' as const,
+            rawVerdict: 'SUBMIT_FAILED',
+            passedTestCount: null,
+            timeMs: null,
+            memoryKb: null,
+            submittedAt: Date.now(),
+            code: rawUserCode,
+            submittedCode: fullCode,
+            javaMode: st.lang === 'java' ? st.javaMode : undefined,
+            directUrl: null,
+            source: 'local' as const,
+            errorMessage: result.error,
+          },
+          ...prev.history,
+        ].slice(0, 60),
+      }), true);
+      return;
+    }
+
+    // Add pending entry to local history immediately & auto-pause timer on successful submit
+    mutateState((prev) => {
+      const pausedTimer =
+        settingsRef.current.autoPauseTimerOnAC && prev.timer.running
+          ? {
+              ...prev.timer,
+              running: false,
+              elapsedSec:
+                prev.timer.elapsedSec +
+                (prev.timer.startedAt
+                  ? Math.floor((Date.now() - prev.timer.startedAt) / 1000)
+                  : 0),
+              startedAt: null,
+            }
+          : prev.timer;
+      return {
+        ...prev,
+        timer: pausedTimer,
+        lastSavedCode: { ...(prev.lastSavedCode ?? {}), [st.lang]: rawUserCode },
+        history: [
+          {
+            id: localId,
+            cfSubmissionId: null,
+            problemKey: p.key,
+            contestId: p.contestId,
+            problemIndex: p.index,
+            lang: st.lang,
+            compilerId,
+            compilerLabel,
+            verdict: 'QUEUE' as const,
+            rawVerdict: 'SUBMITTED',
+            passedTestCount: null,
+            timeMs: null,
+            memoryKb: null,
+            submittedAt: Date.now(),
+            code: rawUserCode,
+            submittedCode: fullCode,
+            javaMode: st.lang === 'java' ? st.javaMode : undefined,
+            directUrl: result.statusUrl ?? null,
+            source: 'local' as const,
+          },
+          ...prev.history,
+        ].slice(0, 60),
+      };
+    }, true);
+
+    const handle = settingsRef.current.cfHandle || p.userHandle;
+    if (!handle) {
+      setIsSubmitting(false);
+      setSubmitBanner({
+        status: 'warn',
+        message: 'Submitted! Set your CF handle in Settings to display live verdicts here.',
+        directUrl: result.statusUrl ?? null,
+      });
+      if (
+        settingsRef.current.githubEnabled &&
+        settingsRef.current.githubToken.trim() &&
+        !settingsRef.current.githubOnlyAC
+      ) {
+        const subForGh: SubmissionRecord = {
+          id: localId,
+          cfSubmissionId: null,
+          problemKey: p.key,
+          contestId: p.contestId,
+          problemIndex: p.index,
+          lang: st.lang,
+          compilerId,
+          compilerLabel,
+          verdict: 'QUEUE',
+          rawVerdict: 'SUBMITTED',
+          passedTestCount: null,
+          timeMs: null,
+          memoryKb: null,
+          submittedAt: Date.now(),
+          code: rawUserCode,
+          submittedCode: fullCode,
+          javaMode: st.lang === 'java' ? st.javaMode : undefined,
+          directUrl: result.statusUrl ?? null,
+          source: 'local',
+        };
+        void pushSubmissionToGitHub({
+          problem: p,
+          state: st,
+          submission: subForGh,
+          elapsedSec: st.timer.elapsedSec,
+          settings: settingsRef.current,
+        }).then((ghRes) => {
+          if (ghRes.ok) {
+            pushToast(`Saved to GitHub (${settingsRef.current.githubRepo || 'LeetForces'})`, 'ok');
+          } else if (!ghRes.error?.startsWith('Skipped')) {
+            pushToast(`GitHub sync failed: ${ghRes.error}`, 'err');
+          }
+        });
+      }
+      return;
+    }
+
+    setSubmitBanner({
+      status: 'pending',
+      message: 'Accepted into Codeforces queue — fetching live verdict…',
+      directUrl: result.statusUrl ?? null,
+    });
+    startVerdictPolling(localId, handle, result.previousMaxSubmissionId ?? null, submittedAtSec);
+  }, [
+    getSubmittableCode,
+    isEmbedded,
+    isSubmitting,
+    mutateState,
+    nonce,
+    persistNow,
+    pushToast,
+    startVerdictPolling,
+  ]);
+
+  // Timer actions
+  const handleToggleTimer = useCallback(() => {
+    mutateState((prev) => {
+      if (prev.timer.running) {
+        const added = prev.timer.startedAt
+          ? Math.floor((Date.now() - prev.timer.startedAt) / 1000)
+          : 0;
+        return {
+          ...prev,
+          timer: {
+            ...prev.timer,
+            running: false,
+            elapsedSec: prev.timer.elapsedSec + added,
+            startedAt: null,
+          },
+        };
+      }
+      return {
+        ...prev,
+        timer: { ...prev.timer, running: true, startedAt: Date.now() },
+      };
+    }, true);
+  }, [mutateState]);
+
+  const handleResetTimer = useCallback(() => {
+    mutateState(
+      (prev) => ({
+        ...prev,
+        timer: { ...prev.timer, elapsedSec: 0, running: false, startedAt: null },
+      }),
+      true
+    );
+  }, [mutateState]);
+
+  const handleToggleTimerMode = useCallback(() => {
+    mutateState(
+      (prev) => ({
+        ...prev,
+        timer: {
+          ...prev.timer,
+          mode: prev.timer.mode === 'stopwatch' ? 'countdown' : 'stopwatch',
+        },
+      }),
+      true
+    );
+  }, [mutateState]);
+
+  // PC Folder actions
+  const handlePickFolder = useCallback(async () => {
+    // Try direct showDirectoryPicker when in standalone top-level extension tab
+    if (!isEmbedded && 'showDirectoryPicker' in window) {
+      try {
+        const picker = (window as unknown as {
+          showDirectoryPicker: (opts?: { mode?: 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
+        }).showDirectoryPicker;
+        const handle = await picker({ mode: 'readwrite' });
+        const { saveDirectoryHandle } = await import('../shared/storage');
+        await saveDirectoryHandle(handle);
+        if (stateRef.current) {
+          const st = await syncProblemToPC(
+            stateRef.current,
+            problemRef.current,
+            settingsRef.current
+          );
+          setSyncStatus(st);
+          pushToast(`Linked & saved to ${handle.name}`, 'ok');
+        }
+        return;
+      } catch (err) {
+        if ((err as DOMException)?.name === 'AbortError') return;
+      }
+    }
+    // Inside embedded iframe, open top-level extension popup window for clean File System Access API picker
+    chrome.runtime.sendMessage({ type: 'OPEN_FOLDER_PICKER' });
+  }, [isEmbedded, pushToast]);
+
+  const handleDisconnectFolder = useCallback(async () => {
+    await clearDirectoryHandle();
+    setSyncStatus({ state: 'idle', label: 'No PC folder linked' });
+    pushToast('PC folder disconnected', 'info');
+  }, [pushToast]);
+
+  const activeCodeSnapshot = (st: ProblemState): string =>
+    st.lang === 'java'
+      ? st.javaMode === 'leetcode'
+        ? st.javaSolutionCode
+        : st.javaClassicCode
+      : st.code[st.lang];
+
+  const handlePushGitHubNow = useCallback(async (): Promise<GitHubPushResult> => {
+    const st = stateRef.current;
+    const p = problemRef.current;
+    if (!st || !p) return { ok: false, error: 'No problem loaded.' };
+    if (!settingsRef.current.githubToken.trim()) {
+      const msg = 'Add your GitHub token first in Settings → GitHub';
+      pushToast(msg, 'err');
+      return { ok: false, error: msg };
+    }
+    const rawUserCode = activeCodeSnapshot(st);
+    const fullCode = getSubmittableCode();
+    const compilerId =
+      st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
+    const compilerLabel =
+      getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
+    const latestMatching = st.history.find((h) => h.lang === st.lang);
+    const sub: SubmissionRecord = {
+      id: `manual:${Date.now()}`,
+      cfSubmissionId: latestMatching?.cfSubmissionId ?? null,
+      problemKey: p.key,
+      contestId: p.contestId,
+      problemIndex: p.index,
+      lang: st.lang,
+      compilerId,
+      compilerLabel,
+      verdict: latestMatching?.verdict ?? st.lastVerdict ?? 'PENDING',
+      rawVerdict: latestMatching?.rawVerdict ?? 'MANUAL_SYNC',
+      passedTestCount: latestMatching?.passedTestCount ?? null,
+      timeMs: latestMatching?.timeMs ?? null,
+      memoryKb: latestMatching?.memoryKb ?? null,
+      submittedAt: Date.now(),
+      code: rawUserCode,
+      submittedCode: fullCode,
+      javaMode: st.lang === 'java' ? st.javaMode : undefined,
+      directUrl: latestMatching?.directUrl ?? null,
+      source: 'local',
+    };
+    const res = await pushSubmissionToGitHub({
+      problem: p,
+      state: st,
+      submission: sub,
+      elapsedSec: currentElapsedSec,
+      settings: { ...settingsRef.current, githubEnabled: true, githubOnlyAC: false },
+    });
+    if (res.ok) {
+      pushToast(`Pushed to ${settingsRef.current.githubRepo || 'LeetForces'} on GitHub!`, 'ok');
+    } else {
+      pushToast(`GitHub push failed: ${res.error}`, 'err');
+    }
+    return res;
+  }, [currentElapsedSec, getSubmittableCode, pushToast]);
+
+  const handleSyncNow = useCallback(async () => {
+    if (!stateRef.current) return;
+    await persistNow(stateRef.current, true);
+  }, [persistNow]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const target = e.target as HTMLElement | null;
+      const inTextInput =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+
+      if (mod && e.shiftKey && e.key === 'Enter') {
+        e.preventDefault();
+        void handleSubmit();
+        return;
+      }
+      if (mod && (e.key === 'Enter' || e.key === "'")) {
+        e.preventDefault();
+        handleRunAll();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (stateRef.current) void persistNow(stateRef.current, true);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        updateSettings({ hideProblemPane: !settingsRef.current.hideProblemPane });
+        return;
+      }
+      if (mod && e.key === '`') {
+        e.preventDefault();
+        updateSettings({ hideConsolePane: !settingsRef.current.hideConsolePane });
+        return;
+      }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        updateSettings({
+          theme: settingsRef.current.theme === 'amoled' ? 'light' : 'amoled',
+        });
+        return;
+      }
+      if (e.altKey && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        handleToggleTimer();
+        return;
+      }
+      if (!mod && !e.altKey && e.key === '?' && !inTextInput && !target?.closest('.monaco-editor')) {
+        e.preventDefault();
+        setShowShortcuts(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleRunAll, handleSubmit, handleToggleTimer, persistNow, updateSettings]);
+
+  // Split resizers
+  const handleVerticalResize = useCallback(
+    (clientX: number) => {
+      const rect = mainRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      updateSettings({ splitLeftPct: Math.min(72, Math.max(22, Math.round(pct * 10) / 10)) });
+    },
+    [updateSettings]
+  );
+
+  const handleHorizontalResize = useCallback(
+    (clientY: number) => {
+      const rect = rightColRef.current?.getBoundingClientRect();
+      if (!rect || rect.height <= 0) return;
+      const bottomPct = ((rect.bottom - clientY) / rect.height) * 100;
+      updateSettings({ splitConsolePct: Math.min(70, Math.max(16, Math.round(bottomPct * 10) / 10)) });
+    },
+    [updateSettings]
+  );
+
+  const handleCloseOverlay = useCallback(() => {
+    if (!isEmbedded) return;
+    window.parent.postMessage({ channel: MESSAGE_CHANNEL, nonce, type: 'CLOSE_OVERLAY' }, '*');
+  }, [isEmbedded, nonce]);
+
+  const handleTrackLatestVerdict = useCallback(async () => {
+    const p = problemRef.current;
+    const handle = settingsRef.current.cfHandle || p?.userHandle;
+    if (!p || !handle) {
+      pushToast('Set your Codeforces handle in Settings first', 'err');
+      return;
+    }
+    if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+    setIsSubmitting(true);
+    setSubmitBanner({
+      status: 'pending',
+      message: `Polling Codeforces for latest submission by @${handle}…`,
+    });
+    const localId = `local:${Date.now()}`;
+    const submittedAtSec = Math.floor(Date.now() / 1000) - 90;
+    const fullCode = getSubmittableCode();
+    const st = stateRef.current;
+    if (st) {
+      const compilerId = st.selectedCompiler[st.lang] || getPreferredCompilerId(st.lang, p.compilers);
+      const compilerLabel =
+        getCompilersForLang(st.lang, p.compilers).find((c) => c.id === compilerId)?.label ?? st.lang;
+      const rawUserCode =
+        st.lang === 'java'
+          ? st.javaMode === 'leetcode'
+            ? st.javaSolutionCode
+            : st.javaClassicCode
+          : st.code[st.lang];
+      mutateState((prev) => ({
+        ...prev,
+        history: [
+          {
+            id: localId,
+            cfSubmissionId: null,
+            problemKey: p.key,
+            contestId: p.contestId,
+            problemIndex: p.index,
+            lang: st.lang,
+            compilerId,
+            compilerLabel,
+            verdict: 'QUEUE' as const,
+            rawVerdict: 'TRACKING',
+            passedTestCount: null,
+            timeMs: null,
+            memoryKb: null,
+            submittedAt: Date.now(),
+            code: rawUserCode,
+            submittedCode: fullCode,
+            javaMode: st.lang === 'java' ? st.javaMode : undefined,
+            directUrl: null,
+            source: 'local' as const,
+          },
+          ...prev.history,
+        ].slice(0, 60),
+      }), true);
+    }
+    startVerdictPolling(localId, handle, null, submittedAtSec);
+  }, [getSubmittableCode, mutateState, pushToast, startVerdictPolling]);
+
+  const handleOpenOriginalSubmitFallback = useCallback(() => {
+    const p = problemRef.current;
+    if (!p) return;
+    const code = submitBanner?.submittedCode ?? getSubmittableCode();
+    if (isEmbedded) {
+      window.parent.postMessage(
+        {
+          channel: MESSAGE_CHANNEL,
+          nonce,
+          type: 'OPEN_ORIGINAL_SUBMIT',
+          code,
+          url: p.submitUrl,
+        },
+        '*'
+      );
+    } else {
+      navigator.clipboard.writeText(code).catch(() => {});
+      window.open(p.submitUrl, '_blank', 'noopener,noreferrer');
+    }
+  }, [getSubmittableCode, isEmbedded, nonce, submitBanner?.submittedCode]);
+
+  const handleShareExtension = useCallback(async () => {
+    const shareText =
+      'Check out LeetForces — an open-source (GPL-3.0) Chrome extension turning Codeforces into a LeetCode-style workspace! https://github.com/agupta07505';
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'LeetForces',
+          text: shareText,
+          url: 'https://github.com/agupta07505',
+        });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      pushToast('Share message copied to clipboard!', 'ok');
+    } catch {
+      setShowAbout(true);
+    }
+  }, [pushToast]);
+
+  const handleGoProblemset = useCallback(() => {
+    const targetUrl = 'https://codeforces.com/problemset';
+    if (isEmbedded) {
+      window.parent.postMessage(
+        { channel: MESSAGE_CHANNEL, nonce, type: 'NAVIGATE_URL', url: targetUrl },
+        '*'
+      );
+    } else {
+      window.location.href = targetUrl;
+    }
+  }, [isEmbedded, nonce]);
+
+  const handleOpenInCodeforces = useCallback(() => {
+    const p = problemRef.current;
+    if (!p) return;
+    if (isEmbedded) {
+      handleCloseOverlay();
+    } else {
+      window.open(p.url, '_blank', 'noopener,noreferrer');
+    }
+  }, [handleCloseOverlay, isEmbedded]);
+
+  const handleRevealNativeQuickSubmit = useCallback(async () => {
+    const code = submitBanner?.submittedCode ?? getSubmittableCode();
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      // ignore
+    }
+    if (isEmbedded) {
+      window.parent.postMessage(
+        { channel: MESSAGE_CHANNEL, nonce, type: 'REVEAL_NATIVE_QUICK_SUBMIT' },
+        '*'
+      );
+    }
+  }, [getSubmittableCode, isEmbedded, nonce, submitBanner?.submittedCode]);
+
+  if (!settingsLoaded || !problem || !state) {
+    return (
+      <div
+        className="lf-shell"
+        style={{ alignItems: 'center', justifyContent: 'center', gap: 10 }}
+      >
+        <Loader2 size={24} className="lf-spin" style={{ color: 'var(--accent)' }} />
+        <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>
+          {!isEmbedded && !queryProblemKey
+            ? 'Open any Codeforces problem page to launch LeetForces.'
+            : 'Loading LeetForces workspace…'}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lf-shell">
+      <Header
+        hasProblem={Boolean(problem)}
+        showTimer={settings.showTimer}
+        isRunning={isRunning}
+        isSubmitting={isSubmitting}
+        canSubmitSamePage={isEmbedded}
+        timer={state.timer}
+        displaySeconds={displayTimerSec}
+        syncStatus={syncStatus}
+        onRun={handleRunAll}
+        onSubmit={() => void handleSubmit()}
+        onToggleTimer={handleToggleTimer}
+        onOpenSettings={() => setShowSettings(true)}
+        onGoProblemset={handleGoProblemset}
+      />
+
+      {submitBanner && (
+        <div className={`lf-submit-banner ${submitBanner.status}`}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600 }}>
+            {submitBanner.status === 'pending' && <Loader2 size={14} className="lf-spin" />}
+            {submitBanner.status === 'ac' && <CheckCircle2 size={15} style={{ color: 'var(--green)' }} />}
+            {(submitBanner.status === 'wa' || submitBanner.status === 'error' || submitBanner.status === 'ce') && (
+              <XCircle size={15} style={{ color: 'var(--red)' }} />
+            )}
+            <span>{submitBanner.message}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {submitBanner.needsLogin && (
+              <a
+                className="lf-btn lf-btn-sm"
+                href="https://codeforces.com/enter"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={11} />
+                <span>Log in</span>
+              </a>
+            )}
+            {(submitBanner.needsVerification || submitBanner.status === 'error') && (
+              <>
+                {isEmbedded && submitBanner.needsVerification && (
+                  <button
+                    type="button"
+                    className="lf-btn lf-btn-sm"
+                    onClick={() => void handleRevealNativeQuickSubmit()}
+                    title="Copy code and scroll to Codeforces' native Quick Submit form on this same page"
+                  >
+                    <span>Verify on Page</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="lf-btn lf-btn-sm"
+                  onClick={handleOpenOriginalSubmitFallback}
+                >
+                  <ExternalLink size={11} />
+                  <span>Copy &amp; Open Submit</span>
+                </button>
+                {submitBanner.needsVerification && (
+                  <button
+                    type="button"
+                    className="lf-btn lf-btn-sm lf-btn-primary"
+                    onClick={() => void handleTrackLatestVerdict()}
+                    title="Poll Codeforces API for your latest submitted verdict"
+                  >
+                    <span>Track Verdict</span>
+                  </button>
+                )}
+              </>
+            )}
+            {submitBanner.directUrl && (
+              <a
+                className="lf-btn lf-btn-sm"
+                href={submitBanner.directUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={11} />
+                <span>View Submission</span>
+              </a>
+            )}
+            <button
+              type="button"
+              className="lf-btn lf-btn-icon"
+              onClick={() => setSubmitBanner(null)}
+              title="Dismiss"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {settings.hideProblemPane && (
+        <button
+          type="button"
+          className="lf-btn lf-btn-sm lf-reopen-desc"
+          onClick={() => updateSettings({ hideProblemPane: false })}
+          title="Show problem description (Ctrl+B)"
+        >
+          <PanelLeftOpen size={12} />
+          <span>Show Problem</span>
+        </button>
+      )}
+
+      <main className="lf-main" ref={mainRef}>
+        {!settings.hideProblemPane && (
+          <>
+            <ProblemPane
+              problem={problem}
+              widthPct={settings.splitLeftPct}
+              settings={settings}
+              activeTab={leftTab}
+              onTabChange={setLeftTab}
+              history={state.history}
+              isRefreshingCfHistory={isRefreshingHistory}
+              onRefreshCfHistory={() => void refreshCfHistory()}
+              onRestoreCode={(lang, code) => {
+                mutateState((prev) => ({
+                  ...prev,
+                  lang,
+                  code: { ...prev.code, [lang]: code },
+                  ...(lang === 'java'
+                    ? prev.javaMode === 'leetcode'
+                      ? { javaSolutionCode: code }
+                      : { javaClassicCode: code }
+                    : {}),
+                }), true);
+                pushToast('Restored submission code to editor', 'ok');
+              }}
+              notes={state.notes}
+              onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }))}
+              onToggleTags={() => updateSettings({ showTags: !settings.showTags })}
+              onCollapsePane={() => updateSettings({ hideProblemPane: true })}
+              onShare={() => void handleShareExtension()}
+              onOpenAbout={() => setShowAbout(true)}
+            />
+            <SplitResizer
+              direction="vertical"
+              onDrag={handleVerticalResize}
+              onReset={() => updateSettings({ splitLeftPct: 44 })}
+            />
+          </>
+        )}
+
+        <div className="lf-right-col" ref={rightColRef}>
+          <EditorPane
+            lang={state.lang}
+            code={activeEditorCode}
+            settings={settings}
+            javaMode={state.javaMode}
+            javaSignature={state.javaSignature}
+            showMainPreview={showMainPreview}
+            syncStatus={syncStatus}
+            canRetrieveLastCode={Boolean(getLastRetrievableCode(state, state.lang))}
+            onCloseMainPreview={() => setShowMainPreview(false)}
+            onLangChange={handleLangChange}
+            onCodeChange={handleCodeChange}
+            onRetrieveLastCode={handleRetrieveLastCode}
+            onResetCode={handleResetCode}
+            onOpenInCodeforces={handleOpenInCodeforces}
+          />
+
+          {!settings.hideConsolePane && (
+            <SplitResizer
+              direction="horizontal"
+              onDrag={handleHorizontalResize}
+              onReset={() => updateSettings({ splitConsolePct: 34 })}
+            />
+          )}
+
+          <ConsolePane
+            heightPct={settings.splitConsolePct}
+            collapsed={settings.hideConsolePane}
+            onToggleCollapse={() =>
+              updateSettings({ hideConsolePane: !settings.hideConsolePane })
+            }
+            activeTab={consoleTab}
+            onTabChange={setConsoleTab}
+            javaMappingHint={
+              state.lang === 'java' && state.javaMode === 'leetcode'
+                ? formatReturnMappingHint(state.javaSignature)
+                : null
+            }
+            testcases={state.testcases}
+            selectedCaseId={selectedCaseId}
+            onSelectCase={setSelectedCaseId}
+            onAddCase={handleAddCase}
+            onDuplicateCase={handleDuplicateCase}
+            onUpdateCase={handleUpdateCase}
+            onDeleteCase={handleDeleteCase}
+            onRunSingle={(tc) => void runCases([tc])}
+            isRunning={isRunning}
+            runResult={runResult}
+            runError={runError}
+          />
+        </div>
+      </main>
+
+      {showJavaSigModal && state.javaSignature && (
+        <JavaSignatureModal
+          signature={state.javaSignature}
+          sampleOutputs={problem.samples.map((s) => s.expectedOutput)}
+          onSave={handleSaveJavaSig}
+          onAutoDetect={() => inferJavaSignature(problem)}
+          onClose={() => setShowJavaSigModal(false)}
+        />
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          settings={settings}
+          syncStatus={syncStatus}
+          activeLang={state.lang}
+          compilers={problem.compilers}
+          selectedCompilerId={
+            state.selectedCompiler[state.lang] ||
+            getPreferredCompilerId(state.lang, problem.compilers)
+          }
+          selectedTemplateId={state.selectedTemplate[state.lang]}
+          javaMode={state.javaMode}
+          javaSignature={state.javaSignature}
+          showMainPreview={showMainPreview}
+          timer={state.timer}
+          isEmbedded={isEmbedded}
+          onUpdate={updateSettings}
+          onCompilerChange={handleCompilerChange}
+          onApplyTemplate={handleApplyTemplate}
+          onSaveCustomTemplate={handleSaveCustomTemplate}
+          onResetCode={handleResetCode}
+          onJavaModeChange={handleJavaModeChange}
+          onAutoDetectJavaSig={handleAutoDetectJavaSig}
+          onOpenJavaSigModal={() => setShowJavaSigModal(true)}
+          onToggleMainPreview={() => setShowMainPreview((v) => !v)}
+          onToggleTimerMode={handleToggleTimerMode}
+          onResetTimer={handleResetTimer}
+          onCloseOverlay={handleCloseOverlay}
+          onOpenAbout={() => setShowAbout(true)}
+          onPickFolder={() => void handlePickFolder()}
+          onDisconnectFolder={() => void handleDisconnectFolder()}
+          onSyncNow={() => void handleSyncNow()}
+          onPushGitHubNow={handlePushGitHubNow}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+
+      {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+
+      <div className="lf-toast-wrap">
+        {toasts.map((t) => (
+          <div key={t.id} className={`lf-toast ${t.kind}`}>
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

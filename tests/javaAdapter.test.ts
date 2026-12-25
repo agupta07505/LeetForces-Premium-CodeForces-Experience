@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import {
+  buildExecutableJava,
+  generateSolutionTemplate,
+  inferJavaSignature,
+} from '../src/shared/javaAdapter.ts';
+import type { ProblemData } from '../src/shared/types.ts';
+
+function makeProblem(partial: Partial<ProblemData>): ProblemData {
+  return {
+    key: 'contest:1950:A',
+    siteType: 'contest',
+    contestId: '1950',
+    index: 'A',
+    title: 'A. Test Problem',
+    slug: 'Test_Problem',
+    url: 'https://codeforces.com/contest/1950/problem/A',
+    submitUrl: 'https://codeforces.com/contest/1950/submit',
+    timeLimitText: '1 second',
+    timeLimitMs: 1000,
+    memoryLimitText: '256 megabytes',
+    memoryLimitMb: 256,
+    rating: 800,
+    tags: [],
+    statementHtml: '',
+    inputSpecHtml: '',
+    outputSpecHtml: '',
+    interactionHtml: '',
+    noteHtml: '',
+    rawInputSpecText: '',
+    rawOutputSpecText: '',
+    samples: [],
+    userHandle: null,
+    csrfToken: null,
+    compilers: [],
+    pageLoadedAt: 0,
+    ...partial,
+  };
+}
+
+// 1. Multi-testcase YES/NO with 3 ints per line (like Stair, Peak, or Neither)
+{
+  const p = makeProblem({
+    rawInputSpecText: 'The first line contains a single integer t (1 <= t <= 1000) — the number of test cases. Each test case contains three integers a, b, c.',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '3\n1 2 3\n3 2 1\n1 2 1',
+        expectedOutput: 'YES\nNO\nYES',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.mode, 'method');
+  assert.equal(sig.hasTestCases, true);
+  assert.equal(sig.returnType, 'boolean');
+  assert.equal(sig.booleanTrue, 'YES');
+  assert.equal(sig.booleanFalse, 'NO');
+  assert.equal(sig.params.length, 3);
+  const sol = generateSolutionTemplate(sig);
+  assert.match(sol, /public boolean solve\(int a, int b, int c\)/);
+  const full = buildExecutableJava(sol, sig);
+  assert.match(full, /public class Main/);
+  assert.match(full, /class Solution/);
+  assert.ok(!/public class Solution/.test(full), 'Solution must not be public in Main.java');
+  assert.match(full, /int __t = in\.nextInt\(\);/);
+}
+
+// 2. Multi-testcase n + array[n] returning int
+{
+  const p = makeProblem({
+    rawInputSpecText: 'The first line contains the number of test cases t. Each test case starts with n followed by n integers a_i.',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '2\n4\n1 2 3 4\n3\n5 6 7',
+        expectedOutput: '10\n18',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.mode, 'method');
+  assert.equal(sig.hasTestCases, true);
+  assert.equal(sig.returnType, 'int');
+  assert.deepEqual(
+    sig.params.map((x) => x.type),
+    ['int', 'int[]']
+  );
+  const full = buildExecutableJava(
+    `import java.util.*;\npublic class Solution {\n  public int solve(int n, int[] nums) { int s=0; for(int x:nums) s+=x; return s; }\n}`,
+    sig
+  );
+  assert.match(full, /sol\.solve\(n, nums\)/);
+  assert.ok(!/public class Solution/.test(full));
+}
+
+// 3. Single testcase n m + grid returning long
+{
+  const p = makeProblem({
+    rawInputSpecText: 'First line contains n and m. Next n lines contain m integers each.',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '2 3\n1 2 3\n4 5 6',
+        expectedOutput: '5000000000',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.mode, 'method');
+  assert.equal(sig.hasTestCases, false);
+  assert.equal(sig.returnType, 'long');
+  assert.deepEqual(
+    sig.params.map((x) => x.type),
+    ['int', 'int', 'int[][]']
+  );
+}
+
+// 4. Single integer Watermelon-style (boolean Yes/No)
+{
+  const p = makeProblem({
+    rawInputSpecText: 'The first (and the only) input line contains integer number w (1 <= w <= 100).',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '8',
+        expectedOutput: 'Yes',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.mode, 'method');
+  assert.equal(sig.hasTestCases, false);
+  assert.equal(sig.returnType, 'boolean');
+  assert.equal(sig.booleanTrue, 'Yes');
+  assert.equal(sig.booleanFalse, 'No');
+  assert.deepEqual(
+    sig.params.map((x) => x.type),
+    ['int']
+  );
+}
+
+// 5. Real CF 1950A: Stair, Peak, or Neither? (t testcases, 3 ints, String output)
+{
+  const p = makeProblem({
+    rawInputSpecText:
+      'The first line contains a single integer t (1 <= t <= 1000) — the number of test cases. The only line of each test case contains three integers a, b, and c (0 <= a, b, c <= 9).',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '7\n1 2 3\n3 2 1\n1 5 3\n3 4 1\n0 0 0\n4 1 7\n4 5 7',
+        expectedOutput: 'STAIR\nNONE\nPEAK\nPEAK\nNONE\nNONE\nSTAIR',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.mode, 'method');
+  assert.equal(sig.hasTestCases, true);
+  assert.equal(sig.returnType, 'String');
+  assert.deepEqual(
+    sig.params.map((x) => x.type),
+    ['int', 'int', 'int']
+  );
+}
+
+// 6. true/false boolean output emits directly without YES/NO mapping
+{
+  const p = makeProblem({
+    rawInputSpecText: 'Single integer n.',
+    samples: [
+      {
+        id: 's1',
+        name: 'Sample 1',
+        input: '4',
+        expectedOutput: 'true',
+        isSample: true,
+      },
+      {
+        id: 's2',
+        name: 'Sample 2',
+        input: '5',
+        expectedOutput: 'false',
+        isSample: true,
+      },
+    ],
+  });
+  const sig = inferJavaSignature(p);
+  assert.equal(sig.returnType, 'boolean');
+  assert.equal(sig.booleanTrue, 'true');
+  assert.equal(sig.booleanFalse, 'false');
+  const full = buildExecutableJava(generateSolutionTemplate(sig), sig);
+  assert.match(full, /out\.append\(sol\.solve\(n\)\)\.append\('\\n'\);/);
+  assert.ok(!full.includes('"YES"'), 'Must not map true/false samples to YES/NO');
+}
+
+// 7. Single-char and double[] output inference
+{
+  const pChar = makeProblem({
+    samples: [{ id: 's1', name: 'S1', input: '1', expectedOutput: 'A', isSample: true }],
+  });
+  assert.equal(inferJavaSignature(pChar).returnType, 'char');
+
+  const pDoubleArr = makeProblem({
+    samples: [{ id: 's1', name: 'S1', input: '2\n1 2', expectedOutput: '1.5 2.5', isSample: true }],
+  });
+  assert.equal(inferJavaSignature(pDoubleArr).returnType, 'double[]');
+}
+
+console.log('ALL javaAdapter tests passed!');
