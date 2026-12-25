@@ -7085,3 +7085,46 @@ html[data-theme='amoled'] .lf-site-more-menu {
     min-height: 64px;
   }
 }
+
+/* Profile Problem Insights card (replaces synthetic badges) */
+.pf-summary-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pf-summary-sub {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pf-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pf-summary-stat {
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pf-summary-stat strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .pf-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

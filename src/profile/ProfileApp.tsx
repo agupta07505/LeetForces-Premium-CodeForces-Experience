@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Award,
   Building2,
   Calendar,
   Check,
   ChevronRight,
   Clock,
+  Flame,
   ListChecks,
   Loader2,
   MapPin,
@@ -27,7 +27,6 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../shared/storage'
 import { mapCfVerdict, formatVerdictShort } from '../shared/cfApi';
 import type { UserSettings } from '../shared/types';
 import {
-  BadgeHex,
   RatingHistogram,
   RatingLineChart,
   SolvedRing,
@@ -390,24 +389,25 @@ export const ProfileApp: React.FC = () => {
     }
     const { maxStreak, currentStreak } = computeStreaks(new Set(Object.keys(allDayCounts)), now);
 
-    // Achievement badges unlocked from real Codeforces milestones
-    const badges: Array<{ label: string; sub: string; accent: string; dark: string }> = [];
-    if (solvedKeys.size >= 500) badges.push({ label: '500+', sub: 'SOLVED', accent: '#f59e0b', dark: '#92400e' });
-    else if (solvedKeys.size >= 250) badges.push({ label: '250+', sub: 'SOLVED', accent: '#f59e0b', dark: '#b45309' });
-    else if (solvedKeys.size >= 100) badges.push({ label: '100+', sub: 'SOLVED', accent: '#06b6d4', dark: '#0e7490' });
-    else if (solvedKeys.size >= 1) badges.push({ label: `${solvedKeys.size}`, sub: 'SOLVED', accent: '#10b981', dark: '#047857' });
-
-    if (maxStreak >= 100) badges.push({ label: `${maxStreak}d`, sub: 'STREAK', accent: '#fbbf24', dark: '#b45309' });
-    else if (maxStreak >= 30) badges.push({ label: `${maxStreak}d`, sub: 'STREAK', accent: '#f97316', dark: '#c2410c' });
-    else if (maxStreak >= 7) badges.push({ label: `${maxStreak}d`, sub: 'STREAK', accent: '#22c55e', dark: '#15803d' });
-
-    if (ratings.length >= 10) badges.push({ label: `${ratings.length}`, sub: 'CONTESTS', accent: '#a855f7', dark: '#6b21a8' });
-    else if (ratings.length >= 1) badges.push({ label: `${ratings.length}`, sub: 'CONTESTS', accent: '#6366f1', dark: '#3730a3' });
-
-    const maxR = userInfo?.maxRating ?? 0;
-    if (maxR >= 2100) badges.push({ label: 'M', sub: 'MASTER', accent: '#f59e0b', dark: '#92400e' });
-    else if (maxR >= 1600) badges.push({ label: 'E', sub: 'EXPERT', accent: '#3b82f6', dark: '#1d4ed8' });
-    else if (maxR >= 1400) badges.push({ label: 'S', sub: 'SPEC', accent: '#06b6d4', dark: '#0e7490' });
+    // Real Codeforces performance metrics (replaces synthetic badges)
+    const solvedRatingMap = new Map<string, number>();
+    let okSubCount = 0;
+    for (const sub of submissions) {
+      if (sub.verdict === 'OK') {
+        okSubCount++;
+        const cid = sub.problem.contestId ?? sub.contestId;
+        if (cid != null && sub.problem.rating != null) {
+          solvedRatingMap.set(`${cid}:${sub.problem.index.toUpperCase()}`, sub.problem.rating);
+        }
+      }
+    }
+    const solvedRatings = Array.from(solvedRatingMap.values());
+    const avgSolvedRating =
+      solvedRatings.length > 0
+        ? Math.round(solvedRatings.reduce((a, b) => a + b, 0) / solvedRatings.length)
+        : null;
+    const maxSolvedRating = solvedRatings.length > 0 ? Math.max(...solvedRatings) : null;
+    const acRate = submissions.length > 0 ? Math.round((okSubCount / submissions.length) * 100) : null;
 
     const bestRank = ratings.length > 0 ? Math.min(...ratings.map((r) => r.rank)) : null;
     const bestGain =
@@ -432,7 +432,10 @@ export const ProfileApp: React.FC = () => {
       activeDays: periodDays.size,
       maxStreak,
       currentStreak,
-      badges,
+      avgSolvedRating,
+      maxSolvedRating,
+      acRate,
+      okSubCount,
       bestRank,
       bestGain,
     };
@@ -758,30 +761,65 @@ export const ProfileApp: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pf-card pf-badges-card">
+                <div className="pf-card pf-summary-card">
                   <div className="pf-badges-head">
                     <div>
-                      <span className="pf-kpi-lbl">Badges</span>
-                      <div className="pf-kpi-val big">{stats.badges.length}</div>
+                      <span className="pf-kpi-lbl">Problem Insights</span>
+                      <div className="pf-kpi-val big">
+                        {stats.acRate != null ? `${stats.acRate}%` : '—'}
+                        <span className="pf-summary-sub"> AC rate</span>
+                      </div>
                     </div>
-                    <Award size={18} style={{ color: 'var(--text-muted)' }} />
+                    <Flame size={18} style={{ color: stats.currentStreak > 0 ? '#f97316' : 'var(--text-muted)' }} />
                   </div>
-                  <div className="pf-badges-row">
-                    {stats.badges.slice(0, 3).map((b, i) => (
-                      <BadgeHex key={i} {...b} />
-                    ))}
-                    {stats.badges.length === 0 && (
-                      <span className="pf-muted-sm">Solve problems to unlock badges</span>
-                    )}
-                  </div>
-                  {stats.badges[0] && (
-                    <div className="pf-badge-foot">
-                      <span>Most Recent Badge</span>
-                      <strong>
-                        {stats.badges[0].label} {stats.badges[0].sub}
+
+                  <div className="pf-summary-grid">
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Current Streak</span>
+                      <strong>{stats.currentStreak}d</strong>
+                    </div>
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Max Streak</span>
+                      <strong>{stats.maxStreak}d</strong>
+                    </div>
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Avg Solved</span>
+                      <strong>{stats.avgSolvedRating ?? '—'}</strong>
+                    </div>
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Hardest AC</span>
+                      <strong
+                        style={
+                          stats.maxSolvedRating != null
+                            ? { color: getCfRankColor(stats.maxSolvedRating) }
+                            : undefined
+                        }
+                      >
+                        {stats.maxSolvedRating ?? '—'}
                       </strong>
                     </div>
-                  )}
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Total AC</span>
+                      <strong>{stats.okSubCount.toLocaleString()}</strong>
+                    </div>
+                    <div className="pf-summary-stat">
+                      <span className="pf-kpi-lbl">Contribution</span>
+                      <strong
+                        style={{
+                          color:
+                            (userInfo?.contribution ?? 0) > 0
+                              ? 'var(--green)'
+                              : (userInfo?.contribution ?? 0) < 0
+                              ? 'var(--red)'
+                              : undefined,
+                        }}
+                      >
+                        {(userInfo?.contribution ?? 0) > 0
+                          ? `+${userInfo?.contribution}`
+                          : userInfo?.contribution ?? 0}
+                      </strong>
+                    </div>
+                  </div>
                 </div>
               </div>
 
