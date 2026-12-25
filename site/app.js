@@ -634,4 +634,63 @@ python3 companion/leetforces_companion.py</code></pre>
       closeSearch();
     }
   });
+
+  /* ── Live Stats Tracking (hidden by default; flip to true or open ?stats=1 to show) ── */
+  const SHOW_PUBLIC_STATS = false;
+  const statsPill = document.getElementById('live-stats-pill');
+  const statDownloadsEl = document.getElementById('stat-downloads');
+  const statViewsEl = document.getElementById('stat-views');
+  const shouldShowStats =
+    SHOW_PUBLIC_STATS || new URLSearchParams(window.location.search).get('stats') === '1';
+
+  function renderStats(data) {
+    if (!data || typeof data !== 'object') return;
+    window.LEETFORCES_STATS = data;
+    if (!shouldShowStats || !statsPill) return;
+    const dl = Number(data.totalDownloads ?? data.githubDownloads ?? 0);
+    const pv = Number(data.pageViews ?? 0);
+    if (statDownloadsEl) statDownloadsEl.textContent = dl.toLocaleString();
+    if (statViewsEl) statViewsEl.textContent = pv.toLocaleString();
+    statsPill.hidden = false;
+  }
+
+  (async () => {
+    try {
+      const alreadyCounted = sessionStorage.getItem('lf-pv-counted') === '1';
+      let res;
+      if (!alreadyCounted) {
+        sessionStorage.setItem('lf-pv-counted', '1');
+        res = await fetch('/api/stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'pageview' }),
+        });
+      } else {
+        res = await fetch('/api/stats');
+      }
+      if (res && res.ok) renderStats(await res.json());
+    } catch {
+      // Silently ignore when previewing offline or locally without Vercel serverless
+    }
+  })();
+
+  document.querySelectorAll('a[href*="releases/download/"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      try {
+        const payload = JSON.stringify({ event: 'download' });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/stats', new Blob([payload], { type: 'application/json' }));
+        } else {
+          void fetch('/api/stats', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true,
+          });
+        }
+      } catch {
+        // Never block download navigation
+      }
+    });
+  });
 })();
