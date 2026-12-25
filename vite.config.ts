@@ -15,6 +15,7 @@ export default defineConfig({
         workspace: resolve(__dirname, 'workspace.html'),
         problemset: resolve(__dirname, 'problemset.html'),
         contests: resolve(__dirname, 'contests.html'),
+        profile: resolve(__dirname, 'profile.html'),
         settings: resolve(__dirname, 'settings/settings.html'),
         popup: resolve(__dirname, 'popup.html'),
         'folder-picker': resolve(__dirname, 'folder-picker.html'),

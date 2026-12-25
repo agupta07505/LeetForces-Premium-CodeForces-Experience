@@ -13,7 +13,8 @@
     /^\/gym\/[^/]+\/problem\//.test(path) ||
     /^\/problemsets\/acmsguru\/problem\//.test(path) ||
     path === '/contests' ||
-    /^\/contests\/page\/\d+$/.test(path);
+    /^\/contests\/page\/\d+$/.test(path) ||
+    /^\/profile\/[^/]+$/.test(path);
 
   if (!isTarget) return;
 
@@ -45,7 +46,7 @@
         background: ${bg} !important;
         overflow: hidden !important;
       }
-      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill) {
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-profile-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill):not(#leetforces-pf-open-pill) {
         visibility: hidden !important;
       }
     `;
@@ -88,7 +89,8 @@
     const hasFrame =
       document.getElementById('leetforces-workspace-frame') ||
       document.getElementById('leetforces-problemset-frame') ||
-      document.getElementById('leetforces-contests-frame');
+      document.getElementById('leetforces-contests-frame') ||
+      document.getElementById('leetforces-profile-frame');
     if (!hasFrame) removeCloak();
   }, 6000);
 })();

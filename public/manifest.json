@@ -53,7 +53,8 @@
         "https://codeforces.com/problemsets/acmsguru/problem/*",
         "https://codeforces.com/contests",
         "https://codeforces.com/contests?*",
-        "https://codeforces.com/contests/page/*"
+        "https://codeforces.com/contests/page/*",
+        "https://codeforces.com/profile/*"
       ],
       "exclude_matches": [
         "https://codeforces.com/problemset/submit*",
@@ -105,13 +106,24 @@
       "matches": [
         "https://codeforces.com/contests",
         "https://codeforces.com/contests?*",
-        "https://codeforces.com/contests/page/*"
+        "https://codeforces.com/contests/page/*",
+        "https://codeforces.com/profile/*"
       ],
       "exclude_matches": [
         "https://codeforces.com/contests/with/*",
         "https://codeforces.com/contests/writer/*"
       ],
       "js": ["contests-content.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/profile/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/profile/*/friends*"
+      ],
+      "js": ["profile-content.js"],
       "run_at": "document_end"
     }
   ],
@@ -121,6 +133,7 @@
         "workspace.html",
         "problemset.html",
         "contests.html",
+        "profile.html",
         "settings/settings.html",
         "popup.html",
         "folder-picker.html",

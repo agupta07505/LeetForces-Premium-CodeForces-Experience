@@ -353,6 +353,18 @@ export const ProblemsetApp: React.FC = () => {
             >
               Contests
             </a>
+            {userHandle && (
+              <a
+                className="ps-nav-item"
+                href={`https://codeforces.com/profile/${encodeURIComponent(userHandle)}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`https://codeforces.com/profile/${encodeURIComponent(userHandle)}`);
+                }}
+              >
+                Profile
+              </a>
+            )}
           </nav>
         </div>
 
