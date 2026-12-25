@@ -23,6 +23,7 @@ async function buildExtension() {
     { name: 'profileContent', entry: 'src/content/profileContent.ts', out: 'profile-content.js', format: 'iife' },
     { name: 'portalContent', entry: 'src/content/portalContent.ts', out: 'portal-content.js', format: 'iife' },
     { name: 'cfGlobalTheme', entry: 'src/content/cfGlobalTheme.ts', out: 'cf-global-theme.js', format: 'iife' },
+    { name: 'submissionContent', entry: 'src/content/submissionContent.ts', out: 'submission-content.js', format: 'iife' },
     { name: 'pageBridge', entry: 'src/content/pageBridge.ts', out: 'page-bridge.js', format: 'iife' },
   ];
 

@@ -60,13 +60,22 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   }
 }
 
-async function loadCachedOracle(problemKey: string): Promise<OracleSolution | null> {
+function canonicalKeyFor(contestId: string, index: string): string {
+  return `cf:${contestId.trim()}:${index.trim().toUpperCase()}`;
+}
+
+async function loadCachedOracle(problemKey: string, contestId?: string, index?: string): Promise<OracleSolution | null> {
   try {
-    const key = `${ORACLE_CACHE_PREFIX}${problemKey}`;
-    const stored = await chrome.storage.local.get(key);
-    const cached = stored[key] as OracleSolution | undefined;
-    if (cached && cached.code && Date.now() - cached.fetchedAt < ORACLE_TTL_MS) {
-      return cached;
+    const keys = [`${ORACLE_CACHE_PREFIX}${problemKey}`];
+    if (contestId && index) {
+      keys.push(`${ORACLE_CACHE_PREFIX}${canonicalKeyFor(contestId, index)}`);
+    }
+    const stored = await chrome.storage.local.get(keys);
+    for (const key of keys) {
+      const cached = stored[key] as OracleSolution | undefined;
+      if (cached && cached.code && Date.now() - cached.fetchedAt < ORACLE_TTL_MS) {
+        return cached;
+      }
     }
   } catch {
     // ignore storage errors
@@ -74,9 +83,16 @@ async function loadCachedOracle(problemKey: string): Promise<OracleSolution | nu
   return null;
 }
 
-async function saveCachedOracle(oracle: OracleSolution): Promise<void> {
+async function saveCachedOracle(oracle: OracleSolution, contestId?: string, index?: string): Promise<void> {
   try {
-    await chrome.storage.local.set({ [`${ORACLE_CACHE_PREFIX}${oracle.problemKey}`]: oracle });
+    const payload: Record<string, OracleSolution> = {
+      [`${ORACLE_CACHE_PREFIX}${oracle.problemKey}`]: oracle,
+    };
+    if (contestId && index) {
+      const ck = canonicalKeyFor(contestId, index);
+      payload[`${ORACLE_CACHE_PREFIX}${ck}`] = { ...oracle, problemKey: ck };
+    }
+    await chrome.storage.local.set(payload);
   } catch {
     // ignore quota errors
   }
@@ -232,7 +248,9 @@ async function fetchOracleDirect(
 export async function saveManualOracle(
   problemKey: string,
   lang: SupportedLang,
-  code: string
+  code: string,
+  contestId?: string,
+  index?: string
 ): Promise<void> {
   const oracle: OracleSolution = {
     problemKey,
@@ -243,9 +261,11 @@ export async function saveManualOracle(
     url: `manual:${problemKey}`,
     fetchedAt: Date.now(),
   };
-  await saveCachedOracle(oracle);
+  await saveCachedOracle(oracle, contestId, index);
   try {
-    await chrome.storage.local.remove(`${ORACLE_OUT_PREFIX}${problemKey}`);
+    const rm = [`${ORACLE_OUT_PREFIX}${problemKey}`];
+    if (contestId && index) rm.push(`${ORACLE_OUT_PREFIX}${canonicalKeyFor(contestId, index)}`);
+    await chrome.storage.local.remove(rm);
   } catch {
     // ignore
   }
@@ -255,13 +275,14 @@ interface MirrorCandidate {
   url: string;
   lang: SupportedLang;
   author: string;
+  submissionId?: number;
 }
 
-function buildGitHubMirrorCandidates(contestId: string, index: string): MirrorCandidate[] {
+function buildGitHubMirrorCandidates(contestId: string, index: string, title?: string): MirrorCandidate[] {
   const id = contestId.trim();
   const idx = index.trim().toUpperCase();
   const base = `${id}${idx}`;
-  return [
+  const out: MirrorCandidate[] = [
     {
       url: `https://raw.githubusercontent.com/tar3q-az1z/Codeforces-solutions/main/${base}.cpp`,
       lang: 'cpp',
@@ -288,6 +309,16 @@ function buildGitHubMirrorCandidates(contestId: string, index: string): MirrorCa
       author: 'seikhchilli',
     },
   ];
+  const cleanTitle = (title ?? '').replace(/^[A-Za-z]\d*\.\s*/, '').trim();
+  if (cleanTitle) {
+    const enc = encodeURIComponent(`${base}. ${cleanTitle}.cpp`);
+    out.push({
+      url: `https://raw.githubusercontent.com/ashrafulalamasad/codeforces-solutions/main/Solutions/${enc}`,
+      lang: 'cpp',
+      author: 'ashrafulalamasad',
+    });
+  }
+  return out;
 }
 
 async function fetchFromRawMirror(cand: MirrorCandidate): Promise<{ cand: MirrorCandidate; code: string } | null> {
@@ -367,13 +398,136 @@ async function verifyOracleOnSample(
   }
 }
 
+async function fetchOracleFromHuggingFace(
+  problem: ProblemData,
+  settings: UserSettings
+): Promise<OracleSolution | null> {
+  if (problem.siteType === 'gym' || problem.siteType === 'acmsguru') return null;
+  const problemId = `${problem.contestId.trim()}/${problem.index.trim().toUpperCase()}`;
+  const where = encodeURIComponent(`"problem_id"='${problemId}'`);
+  const url = `https://datasets-server.huggingface.co/filter?dataset=open-r1/codeforces-submissions&config=selected_accepted&split=train&where=${where}&offset=0&length=10`;
+
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 11000);
+  let rows: Array<{
+    row?: {
+      submission_id?: string;
+      source?: string;
+      programmingLanguage?: string;
+      verdict?: string;
+    };
+  }> = [];
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { rows?: typeof rows };
+    rows = Array.isArray(json.rows) ? json.rows : [];
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  const candidates = rows
+    .map((entry) => entry.row)
+    .filter((r): r is NonNullable<typeof r> => Boolean(r && r.source && r.source.trim().length >= 15))
+    .filter((r) => !r.verdict || r.verdict === 'OK')
+    .filter((r) => (r.source?.length ?? 0) <= 12000)
+    .map((r) => {
+      const lang = isSupportedOracleLang(r.programmingLanguage ?? '');
+      return {
+        id: Number(r.submission_id ?? 0) || 0,
+        lang,
+        code: (r.source ?? '').replace(/\r\n/g, '\n').trim(),
+      };
+    })
+    .filter((c): c is { id: number; lang: SupportedLang; code: string } => c.lang !== null)
+    .sort((a, b) => LANG_PRIORITY[a.lang] - LANG_PRIORITY[b.lang] || a.code.length - b.code.length);
+
+  // Verify up to 3 cleanest candidates on Sample 1
+  for (const cand of candidates.slice(0, 3)) {
+    const cfUrl = cand.id > 0
+      ? `https://codeforces.com/contest/${problem.contestId}/submission/${cand.id}`
+      : problem.url;
+    const ok = await verifyOracleOnSample(
+      { cand: { url: cfUrl, lang: cand.lang, author: 'open-r1', submissionId: cand.id }, code: cand.code },
+      problem,
+      settings
+    );
+    if (!ok) continue;
+    return {
+      problemKey: problem.key,
+      submissionId: cand.id,
+      lang: cand.lang,
+      code: cand.code,
+      author: 'open-r1',
+      url: cfUrl,
+      fetchedAt: Date.now(),
+    };
+  }
+  return null;
+}
+
+async function fetchOracleFromGitHubCodeSearch(
+  problem: ProblemData,
+  settings: UserSettings
+): Promise<OracleSolution | null> {
+  const token = settings.githubToken?.trim();
+  if (!token || problem.siteType === 'gym' || problem.siteType === 'acmsguru') return null;
+
+  const base = `${problem.contestId.trim()}${problem.index.trim().toUpperCase()}`;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const q = encodeURIComponent(`filename:${base}.cpp codeforces`);
+    const res = await fetch(`https://api.github.com/search/code?q=${q}&per_page=5`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+      },
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      items?: Array<{ html_url?: string; repository?: { full_name?: string; default_branch?: string }; path?: string }>;
+    };
+    const items = json.items ?? [];
+    for (const item of items.slice(0, 4)) {
+      const repo = item.repository?.full_name;
+      const path = item.path;
+      const branch = item.repository?.default_branch || 'main';
+      if (!repo || !path) continue;
+      const rawUrl = `https://raw.githubusercontent.com/${repo}/${branch}/${path}`;
+      const hit = await fetchFromRawMirror({ url: rawUrl, lang: 'cpp', author: repo.split('/')[0] });
+      if (!hit || hit.code.length > 12000) continue;
+      const ok = await verifyOracleOnSample(hit, problem, settings);
+      if (!ok) continue;
+      return {
+        problemKey: problem.key,
+        submissionId: 0,
+        lang: 'cpp',
+        code: hit.code,
+        author: hit.cand.author,
+        url: item.html_url || rawUrl,
+        fetchedAt: Date.now(),
+      };
+    }
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+  return null;
+}
+
 async function fetchOracleFromGitHubMirrors(
   problem: ProblemData,
   settings: UserSettings
 ): Promise<OracleSolution | null> {
   if (problem.siteType === 'gym' || problem.siteType === 'acmsguru') return null;
 
-  const mirrorCandidates = buildGitHubMirrorCandidates(problem.contestId, problem.index);
+  const mirrorCandidates = buildGitHubMirrorCandidates(problem.contestId, problem.index, problem.title);
   const settled = await Promise.all(mirrorCandidates.map((c) => fetchFromRawMirror(c)));
   const hits = settled.filter((h): h is { cand: MirrorCandidate; code: string } => h !== null);
 
@@ -426,16 +580,30 @@ export async function fetchAcceptedOracle(
     return { oracle: null, error: 'Reference solutions are not available for acmsguru problems.' };
   }
 
-  // 2. Cached oracle (CF AC, verified GitHub mirror, or user-pasted Reference AC)
-  const cached = await loadCachedOracle(problem.key);
+  // 2. Cached oracle (shared across contest/problemset routes via canonical key)
+  const cached = await loadCachedOracle(problem.key, problem.contestId, problem.index);
   if (cached) return { oracle: cached };
 
-  // 3. Verified public GitHub mirrors via raw.githubusercontent.com (ZERO Cloudflare 403)
+  // 3. HuggingFace open-r1/codeforces-submissions (verified OK submissions, contests 1..2060+, ZERO Cloudflare)
   if (settings) {
+    const hfOracle = await fetchOracleFromHuggingFace(problem, settings);
+    if (hfOracle) {
+      await saveCachedOracle(hfOracle, problem.contestId, problem.index);
+      return { oracle: hfOracle };
+    }
+
+    // 4. Verified public GitHub mirrors via raw.githubusercontent.com (ZERO Cloudflare 403)
     const ghOracle = await fetchOracleFromGitHubMirrors(problem, settings);
     if (ghOracle) {
-      await saveCachedOracle(ghOracle);
+      await saveCachedOracle(ghOracle, problem.contestId, problem.index);
       return { oracle: ghOracle };
+    }
+
+    // 5. GitHub Code Search fallback (only if user configured githubToken — covers brand-new 2025-2026 contests)
+    const searchOracle = await fetchOracleFromGitHubCodeSearch(problem, settings);
+    if (searchOracle) {
+      await saveCachedOracle(searchOracle, problem.contestId, problem.index);
+      return { oracle: searchOracle };
     }
   }
 
@@ -491,7 +659,7 @@ export async function fetchAcceptedOracle(
       : await fetchOracleDirect(problem, candidates);
 
   if (fetched.oracle) {
-    await saveCachedOracle(fetched.oracle);
+    await saveCachedOracle(fetched.oracle, problem.contestId, problem.index);
   }
   return fetched;
 }

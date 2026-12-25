@@ -40,7 +40,8 @@
     "https://godbolt.org/*",
     "https://wandbox.org/*",
     "https://api.github.com/*",
-    "https://raw.githubusercontent.com/*"
+    "https://raw.githubusercontent.com/*",
+    "https://datasets-server.huggingface.co/*"
   ],
   "content_scripts": [
     {
@@ -187,6 +188,15 @@
         "https://codeforces.com/profile/*/friends*"
       ],
       "js": ["profile-content.js"],
+      "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/problemset/submission/*",
+        "https://codeforces.com/gym/*/submission/*"
+      ],
+      "js": ["submission-content.js"],
       "run_at": "document_end"
     }
   ],

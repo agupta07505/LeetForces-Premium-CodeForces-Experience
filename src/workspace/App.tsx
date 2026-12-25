@@ -1849,7 +1849,7 @@ export const App: React.FC = () => {
                 : `https://codeforces.com/problemset/status/${problem.contestId}/problem/${problem.index}`
             }
             onSaveManualOracle={async (lang, code) => {
-              await saveManualOracle(problem.key, lang, code);
+              await saveManualOracle(problem.key, lang, code, problem.contestId, problem.index);
               pushToast('Saved reference AC solution. Re-running testcases…', 'ok');
               handleRunAll();
             }}

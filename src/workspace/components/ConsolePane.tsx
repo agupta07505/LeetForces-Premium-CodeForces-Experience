@@ -633,7 +633,7 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
                               </div>
                               <textarea
                                 className="lf-lc-oracle-ta"
-                                placeholder="Paste any accepted solution for this problem (saved locally for 7 days)…"
+                                placeholder="Paste any accepted solution (or open a CF Accepted submission tab and click 'Use as Reference AC')…"
                                 value={refCode}
                                 onChange={(e) => setRefCode(e.target.value)}
                                 spellCheck={false}
