@@ -2,6 +2,18 @@
 
 All notable changes to **LeetForces** are documented in this file.
 
+## [1.1.0] — 2026-12-25
+
+### Added
+- **LeetCode-Style Contests Page (`/contests`)**: soft checkerboard canvas (Light default + AMOLED dark mode), golden trophy hero, two featured upcoming contest cards with custom SVG banner artwork, live countdown timers (`LIVE` indicator for active rounds), and one-click `.ics` calendar reminders.
+- **Global Ranking Podium**: live top coders from Codeforces (`user.ratedList`, top 50 cached for 6 hours) with `#1`–`#3` podium crowns, monogram avatar fallback, expandable `#4`–`#25` leaderboard, and retry / `/ratings` fallback.
+- **Past & My Contests Card**: segmented toggle, inline contest search, purple random **Virtual** shuffle button, alternating amber/violet thumbnails, solved counters from cached problemset + `user.status`, `My Contests` rating deltas, and numbered pagination.
+- **Popup & Navigation**: added **Contests** shortcut inside the extension popup and wired `Problems` ↔ `Contests` links seamlessly.
+
+### Changed
+- **Upgraded Website & Docs (`https://try-leetforces.vercel.app/`)**: frosted navbar, dot-grid hero, interactive workspace preview (`Java`/`C++`/`Python` tabs, testcase switcher, simulated **Run** flow), metrics strip, refined bento grid, infinite marquee, copy-code buttons, prev/next pager cards, and mobile docs drawer.
+- **Switched Hosting to Vercel**: removed GitHub Pages workflow, added `vercel.json` for zero-build static deployment of `site/`, and updated all site/share/docs links to `https://try-leetforces.vercel.app/`.
+
 ## [1.0.0] — 2026-12-25
 
 Initial public release of **LeetForces — Premium CodeForces Experience**.

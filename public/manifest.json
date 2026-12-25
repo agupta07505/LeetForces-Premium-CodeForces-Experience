@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LeetForces — Codeforces to LeetCode IDE",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Transform Codeforces problems into a LeetCode-style workspace with Monaco Editor, LeetCode-style Java mode, local execution, realtime PC file sync, and same-page submission.",
   "icons": {
     "16": "icons/icon16.png",

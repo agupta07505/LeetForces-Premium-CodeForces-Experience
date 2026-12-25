@@ -2,7 +2,7 @@
   'use strict';
 
   const REPO_URL = 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
-  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.0.0/leetforces-v1.0.0-chrome.zip`;
+  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.1.0/leetforces-v1.1.0-chrome.zip`;
 
   /* ── Theme Toggle ── */
   const root = document.documentElement;
@@ -236,14 +236,14 @@ idx = 1
     {
       slug: 'quick-start',
       title: 'Quick Start',
-      summary: 'Install LeetForces v1.0.0 in Chrome or Chromium in under two minutes.',
+      summary: 'Install LeetForces v1.1.0 in Chrome or Chromium in under two minutes.',
       html: `
         <h1>Quick Start</h1>
         <p class="doc-lead">Go from a fresh download to a clean, LeetCode-style Codeforces workspace in under two minutes.</p>
 
-        <h2>Option A — Load the v1.0.0 release</h2>
+        <h2>Option A — Load the v1.1.0 release</h2>
         <ol>
-          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.0.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
+          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.1.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
           <li>Open <code>chrome://extensions</code> in Chrome, Edge, or Brave and turn on <strong>Developer mode</strong>.</li>
           <li>Click <strong>Load unpacked</strong> and select the unzipped folder containing <code>manifest.json</code>.</li>
           <li>Open any problem on <code>codeforces.com</code> or visit <code>/problemset</code>.</li>
