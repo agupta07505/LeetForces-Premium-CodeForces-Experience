@@ -81,13 +81,15 @@ function summarizeBatch(
 ): RunBatchResult {
   const times = results.map((r) => r.timeMs).filter((t): t is number => t != null);
   const mems = results.map((r) => r.memoryKb).filter((m): m is number => m != null);
+  const verifiedCount = results.filter((r) => !r.noExpected).length;
   return {
     results,
     compileError,
     engineUsed,
     maxTimeMs: times.length > 0 ? Math.max(...times) : null,
     maxMemoryKb: mems.length > 0 ? Math.max(...mems) : null,
-    passedCount: results.filter((r) => r.passed).length,
+    passedCount: results.filter((r) => r.passed && !r.noExpected).length,
+    verifiedCount,
     totalCount: results.length,
     ranAt: Date.now(),
   };
@@ -266,13 +268,14 @@ async function runViaCompanion(
     const hasExpected = tc.expectedOutput.trim().length > 0;
     const cmp = hasExpected
       ? compareOutputs(tc.expectedOutput, r.stdout, settings.compareMode)
-      : { match: true, diffIndex: null };
+      : null;
 
     return {
       testcaseId: tc.id,
       name: tc.name,
-      verdict: cmp.match ? 'AC' : 'WA',
-      passed: cmp.match,
+      verdict: cmp ? (cmp.match ? 'AC' : 'WA') : 'UNKNOWN',
+      passed: cmp ? cmp.match : false,
+      noExpected: !hasExpected,
       input: tc.input,
       expectedOutput: tc.expectedOutput,
       actualOutput: r.stdout,
@@ -281,7 +284,7 @@ async function runViaCompanion(
       timeMs: r.timeMs,
       memoryKb: r.memoryKb,
       exitCode: r.exitCode,
-      diffIndex: cmp.diffIndex,
+      diffIndex: cmp ? cmp.diffIndex : null,
       engineUsed: 'companion',
     };
   });
@@ -452,13 +455,14 @@ async function runViaGodbolt(
     const hasExpected = tc.expectedOutput.trim().length > 0;
     const cmp = hasExpected
       ? compareOutputs(tc.expectedOutput, stdout, settings.compareMode)
-      : { match: true, diffIndex: null };
+      : null;
 
     results.push({
       testcaseId: tc.id,
       name: tc.name,
-      verdict: cmp.match ? 'AC' : 'WA',
-      passed: cmp.match,
+      verdict: cmp ? (cmp.match ? 'AC' : 'WA') : 'UNKNOWN',
+      passed: cmp ? cmp.match : false,
+      noExpected: !hasExpected,
       input: tc.input,
       expectedOutput: tc.expectedOutput,
       actualOutput: stdout,
@@ -467,7 +471,7 @@ async function runViaGodbolt(
       timeMs,
       memoryKb: null,
       exitCode: 0,
-      diffIndex: cmp.diffIndex,
+      diffIndex: cmp ? cmp.diffIndex : null,
       engineUsed: 'godbolt',
     });
   }
@@ -622,13 +626,14 @@ async function runViaWandbox(
     const hasExpected = tc.expectedOutput.trim().length > 0;
     const cmp = hasExpected
       ? compareOutputs(tc.expectedOutput, stdout, settings.compareMode)
-      : { match: true, diffIndex: null };
+      : null;
 
     results.push({
       testcaseId: tc.id,
       name: tc.name,
-      verdict: cmp.match ? 'AC' : 'WA',
-      passed: cmp.match,
+      verdict: cmp ? (cmp.match ? 'AC' : 'WA') : 'UNKNOWN',
+      passed: cmp ? cmp.match : false,
+      noExpected: !hasExpected,
       input: tc.input,
       expectedOutput: tc.expectedOutput,
       actualOutput: stdout,
@@ -637,7 +642,7 @@ async function runViaWandbox(
       timeMs: elapsed,
       memoryKb: null,
       exitCode: 0,
-      diffIndex: cmp.diffIndex,
+      diffIndex: cmp ? cmp.diffIndex : null,
       engineUsed: 'wandbox',
     });
   }
@@ -748,13 +753,14 @@ export async function runJsInBrowserWorker(
     const hasExpected = tc.expectedOutput.trim().length > 0;
     const cmp = hasExpected
       ? compareOutputs(tc.expectedOutput, res.stdout, compareMode)
-      : { match: true, diffIndex: null };
+      : null;
 
     results.push({
       testcaseId: tc.id,
       name: tc.name,
-      verdict: cmp.match ? 'AC' : 'WA',
-      passed: cmp.match,
+      verdict: cmp ? (cmp.match ? 'AC' : 'WA') : 'UNKNOWN',
+      passed: cmp ? cmp.match : false,
+      noExpected: !hasExpected,
       input: tc.input,
       expectedOutput: tc.expectedOutput,
       actualOutput: res.stdout,
@@ -763,7 +769,7 @@ export async function runJsInBrowserWorker(
       timeMs: res.timeMs,
       memoryKb: res.memoryKb,
       exitCode: 0,
-      diffIndex: cmp.diffIndex,
+      diffIndex: cmp ? cmp.diffIndex : null,
       engineUsed: 'browser-js',
     });
   }

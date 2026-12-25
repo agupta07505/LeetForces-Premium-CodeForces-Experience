@@ -98,6 +98,7 @@ import {
   formatMemory,
   formatTime,
 } from '../shared/runner';
+import { resolveCasesWithOracle } from '../shared/oracle';
 import {
   fetchLatestSubmissionForProblem,
   fetchProblemRatingFallback,
@@ -152,6 +153,7 @@ export const App: React.FC = () => {
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
 
   const [isRunning, setIsRunning] = useState(false);
+  const [runStatusText, setRunStatusText] = useState('');
   const [runResult, setRunResult] = useState<RunBatchResult | null>(null);
   const [runError, setRunError] = useState('');
 
@@ -663,40 +665,52 @@ export const App: React.FC = () => {
     [mutateState, pushToast]
   );
 
-  // Handlers: Testcases
+  // Handlers: Testcases (LeetCode style: Case 1..Case 9, max 9)
   const handleAddCase = useCallback(() => {
     const id = `custom-${Date.now()}`;
-    mutateState((prev) => ({
-      ...prev,
-      testcases: [
-        ...prev.testcases,
-        {
-          id,
-          name: `Custom ${prev.testcases.filter((t) => !t.isSample).length + 1}`,
-          input: '',
-          expectedOutput: '',
-          isSample: false,
-        },
-      ],
-    }), true);
+    mutateState((prev) => {
+      if (prev.testcases.length >= 9) return prev;
+      const idx = prev.testcases.length + 1;
+      return {
+        ...prev,
+        testcases: [
+          ...prev.testcases,
+          {
+            id,
+            name: `Case ${idx}`,
+            input: '',
+            expectedOutput: '',
+            isSample: false,
+          },
+        ],
+      };
+    }, true);
     setSelectedCaseId(id);
     setConsoleTab('testcases');
   }, [mutateState]);
 
-  const handleDuplicateCase = useCallback(
-    (tc: TestCase) => {
-      const id = `custom-${Date.now()}`;
-      mutateState((prev) => ({
-        ...prev,
-        testcases: [
-          ...prev.testcases,
-          { ...tc, id, name: `${tc.name} copy`, isSample: false },
-        ],
-      }), true);
-      setSelectedCaseId(id);
-      setConsoleTab('testcases');
+  const handleReplaceAllCases = useCallback(
+    (inputs: string[]) => {
+      const capped = inputs.slice(0, 9);
+      mutateState((prev) => {
+        const next: TestCase[] = capped.map((inp, idx) => {
+          const existing = prev.testcases[idx];
+          const unchanged = existing && existing.input.trim() === inp.trim();
+          return {
+            id: existing?.id ?? `custom-${Date.now()}-${idx}`,
+            name: `Case ${idx + 1}`,
+            input: inp,
+            expectedOutput: unchanged ? existing.expectedOutput : '',
+            isSample: unchanged ? existing.isSample : false,
+          };
+        });
+        if (!next.some((t) => t.id === selectedCaseId)) {
+          setSelectedCaseId(next[0]?.id ?? '');
+        }
+        return { ...prev, testcases: next };
+      }, true);
     },
-    [mutateState]
+    [mutateState, selectedCaseId]
   );
 
   const handleUpdateCase = useCallback(
@@ -712,7 +726,8 @@ export const App: React.FC = () => {
   const handleDeleteCase = useCallback(
     (id: string) => {
       mutateState((prev) => {
-        const next = prev.testcases.filter((t) => t.id !== id);
+        const filtered = prev.testcases.filter((t) => t.id !== id);
+        const next = filtered.map((t, idx) => ({ ...t, name: `Case ${idx + 1}` }));
         if (selectedCaseId === id) {
           setSelectedCaseId(next[0]?.id ?? '');
         }
@@ -722,7 +737,7 @@ export const App: React.FC = () => {
     [mutateState, selectedCaseId]
   );
 
-  // Run Testcases
+  // Run Testcases (fetches real expected outputs from an accepted CF submission when missing)
   const runCases = useCallback(
     async (cases: TestCase[]) => {
       const st = stateRef.current;
@@ -733,30 +748,62 @@ export const App: React.FC = () => {
         return;
       }
 
+      const normalizedCases = cases.slice(0, 9).map((tc, idx) => ({
+        ...tc,
+        name: `Case ${idx + 1}`,
+      }));
+
       if (settingsRef.current.hideConsolePane) {
         updateSettings({ hideConsolePane: false });
       }
       setConsoleTab('result');
       setIsRunning(true);
+      setRunStatusText('Running testcases…');
       setRunError('');
       setRunResult(null);
 
       try {
         await persistNow(st, false);
+
+        const needsOracle = normalizedCases.some(
+          (tc) => tc.expectedOutput.trim().length === 0 && tc.input.trim().length > 0
+        );
+        let casesToRun = normalizedCases;
+        let oracleMap: Record<string, import('../shared/types').OracleSourceMeta> = {};
+        let oracleError = '';
+
+        if (needsOracle) {
+          setRunStatusText('Fetching accepted Codeforces output…');
+          const resolved = await resolveCasesWithOracle(p, normalizedCases, settingsRef.current);
+          casesToRun = resolved.cases;
+          oracleMap = resolved.oracleMap;
+          oracleError = resolved.oracleError;
+          setRunStatusText('Running your solution…');
+        }
+
         const execCode = getSubmittableCode();
         const res = await executeTestcases(
           st.lang,
           execCode,
-          cases,
+          casesToRun,
           p.timeLimitMs,
           p.memoryLimitMb,
           settingsRef.current
         );
-        setRunResult(res);
+
+        const enrichedResults = res.results.map((r) =>
+          oracleMap[r.testcaseId] ? { ...r, oracleSource: oracleMap[r.testcaseId] } : r
+        );
+        setRunResult({
+          ...res,
+          results: enrichedResults,
+          oracleError: oracleError || undefined,
+        });
       } catch (err) {
         setRunError(err instanceof Error ? err.message : String(err));
       } finally {
         setIsRunning(false);
+        setRunStatusText('');
       }
     },
     [getSubmittableCode, isRunning, persistNow, pushToast, updateSettings]
@@ -1741,20 +1788,21 @@ export const App: React.FC = () => {
             }
             activeTab={consoleTab}
             onTabChange={setConsoleTab}
+            signature={state.javaSignature}
             javaMappingHint={
               supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
                 ? formatReturnMappingHintForLang(state.javaSignature, state.lang)
                 : null
             }
-            testcases={state.testcases}
+            testcases={state.testcases.slice(0, 9)}
             selectedCaseId={selectedCaseId}
             onSelectCase={setSelectedCaseId}
             onAddCase={handleAddCase}
-            onDuplicateCase={handleDuplicateCase}
             onUpdateCase={handleUpdateCase}
+            onReplaceAllCases={handleReplaceAllCases}
             onDeleteCase={handleDeleteCase}
-            onRunSingle={(tc) => void runCases([tc])}
             isRunning={isRunning}
+            runStatusText={runStatusText}
             runResult={runResult}
             runError={runError}
           />

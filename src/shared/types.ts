@@ -148,11 +148,20 @@ export interface CodeTemplate {
   isBuiltin?: boolean;
 }
 
+export interface OracleSourceMeta {
+  submissionId: number;
+  lang: SupportedLang;
+  author?: string;
+  url: string;
+}
+
 export interface TestCaseResult {
   testcaseId: string;
   name: string;
   verdict: VerdictCode;
   passed: boolean;
+  noExpected?: boolean;
+  oracleSource?: OracleSourceMeta;
   input: string;
   expectedOutput: string;
   actualOutput: string;
@@ -172,7 +181,9 @@ export interface RunBatchResult {
   maxTimeMs: number | null;
   maxMemoryKb: number | null;
   passedCount: number;
+  verifiedCount: number;
   totalCount: number;
+  oracleError?: string;
   ranAt: number;
 }
 
