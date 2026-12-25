@@ -6,7 +6,21 @@
     <title>LeetForces — Codeforces at the speed of LeetCode</title>
     <meta
       name="description"
-      content="A minimal, open-source Chrome extension that turns Codeforces into a clean LeetCode-style workspace with Monaco Editor, Java Solution mode, local execution, and GitHub auto-save."
+      content="An open-source Chrome extension that turns Codeforces into a minimal, LeetCode-style workspace with Monaco Editor, Java Solution mode, local execution, PC sync, and GitHub auto-save."
+    />
+    <meta name="theme-color" content="#ffffff" id="meta-theme-color" />
+    <meta property="og:title" content="LeetForces — Codeforces at the speed of LeetCode" />
+    <meta
+      property="og:description"
+      content="Minimal split-pane IDE right on Codeforces. Monaco Editor, Java class Solution mode, fast local or remote runner, and automatic GitHub backup."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="./icon.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="LeetForces — Codeforces at the speed of LeetCode" />
+    <meta
+      name="twitter:description"
+      content="Open-source Chrome MV3 extension transforming Codeforces into a clean LeetCode-style workspace."
     />
     <link rel="icon" type="image/png" href="./icon.png" />
     <script>
@@ -14,6 +28,8 @@
         const saved = localStorage.getItem('lf-site-theme');
         if (saved === 'dark' || saved === 'light') {
           document.documentElement.dataset.theme = saved;
+          const meta = document.getElementById('meta-theme-color');
+          if (meta) meta.setAttribute('content', saved === 'dark' ? '#000000' : '#ffffff');
         }
       })();
     </script>
@@ -22,31 +38,43 @@
   <body>
     <header class="nav">
       <div class="nav-inner">
-        <a href="#/" class="brand" id="brand-link">
-          <img src="./icon.png" alt="LeetForces" width="24" height="24" />
-          <span>LeetForces</span>
-        </a>
+        <div class="nav-left">
+          <a href="#/" class="brand" id="brand-link">
+            <img src="./icon.png" alt="LeetForces" width="24" height="24" />
+            <span>LeetForces</span>
+          </a>
+          <span class="ver-pill">v1.0</span>
+        </div>
 
         <div class="nav-center">
           <button type="button" class="search-trigger" id="search-btn" aria-label="Search docs">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <span>Search docs</span>
-            <kbd>Ctrl K</kbd>
+            <span>Search docs…</span>
+            <kbd id="search-kbd">Ctrl K</kbd>
           </button>
         </div>
 
-        <nav class="nav-links">
+        <nav class="nav-links" aria-label="Primary">
           <a href="#/docs/quick-start" id="nav-docs">Docs</a>
+          <a
+            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience/releases/tag/v1.0.0"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Releases
+          </a>
           <a
             href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience"
             target="_blank"
             rel="noopener noreferrer"
+            class="nav-gh"
           >
-            GitHub
+            <span>GitHub</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
           </a>
           <button type="button" class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">
-            <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-            <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
         </nav>
       </div>
@@ -55,88 +83,231 @@
     <!-- Landing View -->
     <main id="landing-view">
       <section class="hero">
-        <p class="hero-kicker">Open Source · Chrome MV3 · GPL-3.0</p>
-        <h1>Codeforces at the speed of LeetCode.</h1>
+        <div class="hero-grid-bg" aria-hidden="true"></div>
+        <div class="hero-glow" aria-hidden="true"></div>
+
+        <a
+          class="announce-pill"
+          href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience/releases/tag/v1.0.0"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="dot-live" aria-hidden="true"></span>
+          <span>v1.0.0 is out</span>
+          <span class="sep">·</span>
+          <span class="muted">Open source GPL-3.0</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+
+        <h1>Codeforces at the<br class="br-sm" /> speed of <span class="hl">LeetCode.</span></h1>
+
         <p class="hero-sub">
-          A clean, minimal split-pane IDE right on Codeforces. Monaco Editor, Java
-          <code>class Solution</code> mode, local runner, PC folder sync, and automatic GitHub backup.
+          A minimal split-pane IDE right inside Codeforces. Write Java
+          <code>class Solution</code> methods, run testcases locally, sync every file to your PC, and
+          auto-backup accepted solutions to GitHub.
         </p>
+
         <div class="ctas">
-          <a class="btn primary" href="#/docs/quick-start">Quick start</a>
           <a
-            class="btn secondary"
-            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience"
-            target="_blank"
+            class="btn primary"
+            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience/releases/download/v1.0.0/leetforces-v1.0.0-chrome.zip"
             rel="noopener noreferrer"
           >
-            View on GitHub
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            <span>Download v1.0.0</span>
+          </a>
+          <a class="btn secondary" href="#/docs/quick-start">
+            <span>Read the docs</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
         </div>
+
+        <p class="hero-note">
+          Chrome &amp; Chromium · Manifest V3 · Free forever · No account or telemetry
+        </p>
       </section>
 
-      <section class="preview-wrap" aria-label="Workspace preview">
-        <div class="preview-window">
-          <div class="preview-bar">
-            <div class="preview-brand">
-              <img src="./icon.png" alt="" width="16" height="16" />
-              <span>LeetForces</span>
-            </div>
-            <div class="preview-actions">
-              <span class="pill-run">Run</span>
-              <span class="pill-submit">Submit</span>
-            </div>
-            <div class="preview-timer">04:12</div>
-          </div>
-          <div class="preview-grid">
-            <div class="preview-left">
-              <div class="preview-tabs">
-                <span class="active">Description</span>
-                <span>Submissions</span>
-                <span>Notes</span>
+      <!-- Interactive Workspace Preview -->
+      <section class="preview-wrap" aria-label="Interactive workspace preview">
+        <div class="preview-shell">
+          <div class="preview-window">
+            <div class="preview-bar">
+              <div class="preview-brand">
+                <img src="./icon.png" alt="" width="16" height="16" />
+                <span>LeetForces</span>
+                <span class="preview-chip">1950A</span>
               </div>
-              <div class="preview-content">
-                <div class="p-title">1950A. Stair, Peak, or Neither?</div>
-                <div class="p-meta">
-                  <span class="p-easy">Easy · 800</span>
-                  <span>1 second</span>
-                  <span>256 megabytes</span>
+
+              <div class="preview-actions">
+                <button type="button" class="pill-run" id="demo-run-btn" title="Simulate running sample testcases">
+                  <svg class="run-ico" width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <span id="demo-run-label">Run</span>
+                </button>
+                <button type="button" class="pill-submit" id="demo-submit-btn" title="Simulate submitting">
+                  Submit
+                </button>
+              </div>
+
+              <div class="preview-right-meta">
+                <span class="preview-timer" id="demo-timer" aria-label="Timer">04:12</span>
+              </div>
+            </div>
+
+            <div class="preview-grid">
+              <!-- Left Pane -->
+              <div class="preview-left">
+                <div class="preview-tabs" role="tablist" aria-label="Problem tabs">
+                  <button type="button" class="ptab active" data-ltab="desc" role="tab" aria-selected="true">Description</button>
+                  <button type="button" class="ptab" data-ltab="subs" role="tab" aria-selected="false">Submissions</button>
                 </div>
-                <p>Given three digits <code>a</code>, <code>b</code>, and <code>c</code>, decide whether they form a stair, a peak, or neither.</p>
-                <div class="p-example">
-                  <strong>Example 1:</strong>
-                  <div class="p-quote">
-                    <div><b>Input:</b> 1 2 3</div>
-                    <div><b>Output:</b> STAIR</div>
+
+                <div class="preview-content" id="left-desc">
+                  <div class="p-title">1950A. Stair, Peak, or Neither?</div>
+                  <div class="p-meta">
+                    <span class="p-easy">Easy · 800</span>
+                    <span>1s</span>
+                    <span>256 MB</span>
+                  </div>
+                  <p>
+                    You are given three digits <code>a</code>, <code>b</code>, and <code>c</code>.
+                    Determine whether they form a <strong>stair</strong> (<code>a &lt; b &lt; c</code>),
+                    a <strong>peak</strong> (<code>a &lt; b &gt; c</code>), or <strong>neither</strong>.
+                  </p>
+                  <div class="p-example">
+                    <strong>Example 1</strong>
+                    <div class="p-quote">
+                      <div><b>Input:</b> <code>1 2 3</code></div>
+                      <div><b>Output:</b> <code>STAIR</code></div>
+                    </div>
+                  </div>
+                  <div class="p-example">
+                    <strong>Example 2</strong>
+                    <div class="p-quote">
+                      <div><b>Input:</b> <code>1 3 2</code></div>
+                      <div><b>Output:</b> <code>PEAK</code></div>
+                    </div>
+                  </div>
+                  <div class="p-topics">
+                    <span>Topics</span>
+                    <span class="p-tag">implementation</span>
+                  </div>
+                </div>
+
+                <div class="preview-content" id="left-subs" hidden>
+                  <div class="sub-list">
+                    <div class="sub-row">
+                      <span class="sub-ac">Accepted</span>
+                      <span>Java 21</span>
+                      <span class="sub-dim">46 ms · 18.4 MB</span>
+                    </div>
+                    <div class="sub-row">
+                      <span class="sub-wa">Wrong answer on test 3</span>
+                      <span>Java 21</span>
+                      <span class="sub-dim">31 ms · 17.9 MB</span>
+                    </div>
+                    <div class="sub-row">
+                      <span class="sub-ac">Accepted</span>
+                      <span>G++23</span>
+                      <span class="sub-dim">15 ms · 4.2 MB</span>
+                    </div>
+                  </div>
+                  <p class="sub-hint">Synced to <code>agupta07505/LeetForces</code> after accepted verdict.</p>
+                </div>
+              </div>
+
+              <!-- Right Pane -->
+              <div class="preview-right">
+                <div class="preview-tabs preview-code-bar">
+                  <span class="ptab static active">&lt;/&gt; Code</span>
+                  <div class="lang-switch" role="tablist" aria-label="Language switcher">
+                    <button type="button" class="lang-btn active" data-lang="java" role="tab" aria-selected="true">Java</button>
+                    <button type="button" class="lang-btn" data-lang="cpp" role="tab" aria-selected="false">C++</button>
+                    <button type="button" class="lang-btn" data-lang="py" role="tab" aria-selected="false">Python</button>
+                  </div>
+                </div>
+
+                <pre class="preview-code" id="demo-code" aria-label="Sample solution code"></pre>
+
+                <div class="preview-console">
+                  <div class="preview-tabs console-bar">
+                    <div class="console-tab-group">
+                      <button type="button" class="ptab active" id="tab-testcase">Testcase</button>
+                      <button type="button" class="ptab" id="tab-result">Test Result</button>
+                    </div>
+                    <span class="demo-toast" id="demo-toast" hidden></span>
+                  </div>
+
+                  <div id="panel-testcase" class="console-body">
+                    <div class="p-case-row" id="case-tabs">
+                      <button type="button" class="p-case active" data-case="0">Case 1</button>
+                      <button type="button" class="p-case" data-case="1">Case 2</button>
+                      <button type="button" class="p-case" data-case="2">Case 3</button>
+                    </div>
+                    <div class="p-io-grid">
+                      <div class="p-io-field">
+                        <span class="p-io-label">Input</span>
+                        <div class="p-box" id="case-input">1 2 3</div>
+                      </div>
+                      <div class="p-io-field">
+                        <span class="p-io-label">Expected</span>
+                        <div class="p-box" id="case-expected">STAIR</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="panel-result" class="console-body" hidden>
+                    <div class="res-head">
+                      <span class="res-verdict" id="res-verdict">Accepted</span>
+                      <span class="res-metrics" id="res-metrics">Runtime 46 ms · Memory 18.4 MB</span>
+                    </div>
+                    <div class="p-case-row" id="res-case-tabs">
+                      <button type="button" class="p-case active pass" data-rcase="0">● Case 1</button>
+                      <button type="button" class="p-case pass" data-rcase="1">● Case 2</button>
+                      <button type="button" class="p-case pass" data-rcase="2">● Case 3</button>
+                    </div>
+                    <div class="p-io-grid">
+                      <div class="p-io-field">
+                        <span class="p-io-label">Output</span>
+                        <div class="p-box pass" id="res-output">STAIR</div>
+                      </div>
+                      <div class="p-io-field">
+                        <span class="p-io-label">Expected</span>
+                        <div class="p-box" id="res-expected">STAIR</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-            <div class="preview-right">
-              <div class="preview-tabs">
-                <span class="active">Code</span>
-              </div>
-              <pre class="preview-code"><span class="kw">class</span> <span class="ty">Solution</span> {
-    <span class="kw">public</span> <span class="ty">String</span> solve(<span class="ty">int</span> a, <span class="ty">int</span> b, <span class="ty">int</span> c) {
-        <span class="kw">if</span> (a &lt; b &amp;&amp; b &lt; c) <span class="kw">return</span> <span class="st">"STAIR"</span>;
-        <span class="kw">if</span> (a &lt; b &amp;&amp; b &gt; c) <span class="kw">return</span> <span class="st">"PEAK"</span>;
-        <span class="kw">return</span> <span class="st">"NONE"</span>;
-    }
-}</pre>
-              <div class="preview-console">
-                <div class="preview-tabs">
-                  <span class="active">Testcase</span>
-                  <span>Test Result</span>
-                </div>
-                <div class="p-case-row">
-                  <span class="p-case active">Case 1</span>
-                  <span class="p-case">Case 2</span>
-                  <span class="p-case">+</span>
-                </div>
-                <div class="p-box">1 2 3</div>
-              </div>
-            </div>
           </div>
+          <p class="preview-caption">Interactive preview — switch languages, browse testcases, and click <strong>Run</strong>.</p>
         </div>
+      </section>
+
+      <!-- Metrics Strip -->
+      <section class="metrics" aria-label="Key metrics">
+        <div class="metric">
+          <div class="metric-val">4</div>
+          <div class="metric-lbl">Languages built in</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">10,000+</div>
+          <div class="metric-lbl">Problems indexed</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">0</div>
+          <div class="metric-lbl">External servers needed</div>
+        </div>
+        <div class="metric">
+          <div class="metric-val">GPL-3.0</div>
+          <div class="metric-lbl">Open-source license</div>
+        </div>
+      </section>
+
+      <!-- Bento Grid -->
+      <section class="section-head">
+        <p class="kicker">Features</p>
+        <h2>Everything you miss from LeetCode,<br class="br-sm" /> built natively for Codeforces.</h2>
       </section>
 
       <section class="bento">
@@ -144,18 +315,29 @@
           <p class="kicker">Workspace</p>
           <h3>Minimal UI, zero clutter</h3>
           <p>
-            Crisp white default theme with optional AMOLED dark mode, resizable split panels, KaTeX math,
-            collapsible Topics, and LeetCode-style testcase cards.
+            Crisp pure-white default theme with an optional AMOLED dark mode, resizable split panels,
+            offline KaTeX math, collapsible Topics at the bottom, and keyboard-first navigation.
           </p>
+          <div class="kbd-row" aria-label="Keyboard shortcuts preview">
+            <span class="kbd-chip"><kbd>Ctrl B</kbd> Toggle description</span>
+            <span class="kbd-chip"><kbd>Ctrl '</kbd> Run samples</span>
+            <span class="kbd-chip"><kbd>Ctrl Enter</kbd> Submit</span>
+            <span class="kbd-chip"><kbd>Ctrl K</kbd> Quick help</span>
+          </div>
         </article>
 
         <article class="card">
           <p class="kicker">Java Mode</p>
-          <h3>Write class Solution</h3>
+          <h3>Write <code>class Solution</code></h3>
           <p>
-            Auto-infers parameter and return types from samples and wraps your code into a full
-            <code>Main.java</code> on Run and Submit.
+            Auto-infers method signatures, booleans, and <code>YES</code>/<code>NO</code> output
+            formats, wrapping into a clean <code>Main.java</code> on Run and Submit.
           </p>
+          <div class="transform-pill" aria-hidden="true">
+            <span>Solution.java</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <span class="out">Main.java</span>
+          </div>
           <a class="more" href="#/docs/java-mode">Java docs →</a>
         </article>
 
@@ -163,28 +345,47 @@
           <p class="kicker">Problemset</p>
           <h3>Clean browsing</h3>
           <p>
-            Search 10,000+ Codeforces problems with topic counts, Easy/Med/Hard pills, sort, filters,
-            solved ring, and random pick.
+            Filter 10,000+ problems with topic counts, Easy/Med/Hard pills, solved ring, sort options,
+            and random pick.
           </p>
+          <div class="mini-ps" aria-hidden="true">
+            <div class="mini-ps-row"><span>1950A. Stair, Peak, or Neither?</span><span class="tag-easy">Easy</span></div>
+            <div class="mini-ps-row alt"><span>1899A. Game with Integers</span><span class="tag-easy">Easy</span></div>
+            <div class="mini-ps-row"><span>1352C. K-th Not Divisible</span><span class="tag-med">Med.</span></div>
+          </div>
         </article>
 
         <article class="card">
           <p class="kicker">Runner</p>
-          <h3>Fast local or remote runs</h3>
+          <h3>Local speed, remote fallback</h3>
           <p>
-            Uses the zero-dependency Python companion for exact runtime and memory, with Godbolt CE and
-            an MV3 JS sandbox as built-in fallbacks.
+            Zero-dependency Python companion gives exact runtime and peak RSS memory, with Godbolt CE
+            and an MV3 JS sandbox ready out of the box.
           </p>
-          <code class="mini-code">$ python3 companion/leetforces_companion.py</code>
+          <button type="button" class="mini-code-btn" id="copy-companion-btn" title="Copy command">
+            <code>$ python3 companion/leetforces_companion.py</code>
+            <span class="copy-tag" id="copy-companion-tag">Copy</span>
+          </button>
         </article>
 
         <article class="card wide">
           <p class="kicker">GitHub Sync</p>
-          <h3>Every submission, organized</h3>
+          <h3>Every accepted submission, organized</h3>
           <p>
             Automatically pushes clean solution files, per-problem READMEs, metadata headers, and a live
-            progress table to your own <code>LeetForces</code> repository.
+            progress table straight into your own <code>LeetForces</code> repository.
           </p>
+          <div class="repo-tree" aria-hidden="true">
+            <div class="rt-head">
+              <span class="rt-dot"></span>
+              <span>agupta07505 / <strong>LeetForces</strong></span>
+            </div>
+            <div class="rt-line">├── README.md <span class="rt-dim">— live solved table &amp; stats</span></div>
+            <div class="rt-line">├── .leetforces/index.json <span class="rt-dim">— metadata index</span></div>
+            <div class="rt-line">└── 1950A-stair-peak-or-neither/</div>
+            <div class="rt-line indent">├── Solution.java</div>
+            <div class="rt-line indent">└── README.md</div>
+          </div>
           <a class="more" href="#/docs/github-sync">Setup GitHub sync →</a>
         </article>
 
@@ -192,65 +393,107 @@
           <p class="kicker">Local First</p>
           <h3>Your PC, your files</h3>
           <p>
-            Real-time auto-save to any folder on your computer via the File System Access API or companion
-            server.
+            Auto-save solutions in real time to any folder on disk via the File System Access API or
+            the local companion server.
           </p>
+          <a class="more" href="#/docs/local-sync">PC sync docs →</a>
         </article>
 
         <article class="card full">
-          <p class="kicker">Languages</p>
-          <h3>Java, C++, Python, and JavaScript</h3>
-          <p>
-            Monaco Editor with syntax highlighting, snippets, custom templates, compiler version selection,
-            retrieve last code, and one-click reset.
-          </p>
+          <div class="full-split">
+            <div>
+              <p class="kicker">Languages &amp; Editor</p>
+              <h3>Monaco Editor built for contests</h3>
+              <p>
+                Full syntax highlighting, custom templates, compiler version picker, retrieve last
+                submitted code, and one-click reset across all four supported languages.
+              </p>
+            </div>
+            <div class="lang-badges" aria-label="Supported languages">
+              <span class="l-badge"><b>Java 21</b> class Solution</span>
+              <span class="l-badge"><b>G++23</b> Fast I/O</span>
+              <span class="l-badge"><b>Python 3.13</b> sys.stdin</span>
+              <span class="l-badge"><b>JavaScript</b> MV3 Sandbox</span>
+            </div>
+          </div>
         </article>
       </section>
 
-      <section class="stack-strip" aria-label="Built with">
-        <ul>
-          <li>Java 21 <small>class Solution</small></li>
-          <li>GNU G++23 <small>Fast I/O</small></li>
-          <li>Python 3.13 <small>sys.stdin</small></li>
-          <li>JavaScript <small>MV3 Sandbox</small></li>
-          <li>Monaco Editor <small>Local Workers</small></li>
-          <li>KaTeX <small>Offline Math</small></li>
-          <li>GitHub REST API <small>Auto-Save</small></li>
-          <li>GPL-3.0 <small>Open Source</small></li>
-        </ul>
+      <!-- Animated Marquee Stack Strip -->
+      <section class="marquee-wrap" aria-label="Technology stack">
+        <div class="marquee-track">
+          <ul class="marquee-list">
+            <li>Java 21 <small>class Solution</small></li>
+            <li>GNU G++23 <small>Fast I/O</small></li>
+            <li>Python 3.13 <small>sys.stdin</small></li>
+            <li>JavaScript <small>MV3 Sandbox</small></li>
+            <li>Monaco Editor <small>Local Workers</small></li>
+            <li>KaTeX <small>Offline Math</small></li>
+            <li>Godbolt CE <small>Remote Runner</small></li>
+            <li>GitHub REST API <small>Auto-Save</small></li>
+            <li>GPL-3.0 <small>Open Source</small></li>
+          </ul>
+          <ul class="marquee-list" aria-hidden="true">
+            <li>Java 21 <small>class Solution</small></li>
+            <li>GNU G++23 <small>Fast I/O</small></li>
+            <li>Python 3.13 <small>sys.stdin</small></li>
+            <li>JavaScript <small>MV3 Sandbox</small></li>
+            <li>Monaco Editor <small>Local Workers</small></li>
+            <li>KaTeX <small>Offline Math</small></li>
+            <li>Godbolt CE <small>Remote Runner</small></li>
+            <li>GitHub REST API <small>Auto-Save</small></li>
+            <li>GPL-3.0 <small>Open Source</small></li>
+          </ul>
+        </div>
       </section>
 
+      <!-- Final CTA -->
       <section class="final">
+        <div class="final-glow" aria-hidden="true"></div>
         <h2>Start solving in two minutes.</h2>
-        <p>Build once, load unpacked in Chrome, and open any Codeforces problem.</p>
+        <p>Download the release zip, load unpacked in Chrome, and open any Codeforces problem.</p>
         <div class="ctas">
-          <a class="btn primary" href="#/docs/quick-start">Read the docs</a>
           <a
-            class="btn secondary"
-            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience"
-            target="_blank"
+            class="btn primary"
+            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience/releases/download/v1.0.0/leetforces-v1.0.0-chrome.zip"
             rel="noopener noreferrer"
           >
-            GitHub
+            Download v1.0.0
           </a>
+          <a class="btn secondary" href="#/docs/quick-start">Quick start guide</a>
         </div>
       </section>
     </main>
 
     <!-- Docs View -->
     <main id="docs-view" class="docs-layout" hidden>
+      <div class="docs-mobile-bar">
+        <button type="button" class="docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span>Menu</span>
+        </button>
+        <span class="docs-mobile-current" id="docs-mobile-current">Quick Start</span>
+      </div>
       <aside class="docs-sidebar" id="docs-sidebar"></aside>
       <article class="docs-content" id="docs-content"></article>
     </main>
 
     <footer class="footer">
       <div class="footer-inner">
-        <span>
-          Built by <a href="https://www.agupta07505.me/" target="_blank" rel="noopener noreferrer">Animesh Gupta</a>
-          · <a href="https://www.gnu.org/licenses/gpl-3.0.en.html" target="_blank" rel="noopener noreferrer">GPL-3.0</a>
-        </span>
+        <div class="footer-left">
+          <img src="./icon.png" alt="" width="18" height="18" />
+          <span>
+            Built by <a href="https://www.agupta07505.me/" target="_blank" rel="noopener noreferrer">Animesh Gupta</a>
+            · <a href="https://www.gnu.org/licenses/gpl-3.0.en.html" target="_blank" rel="noopener noreferrer">GPL-3.0</a>
+          </span>
+        </div>
         <div class="footer-links">
           <a href="#/docs/quick-start">Docs</a>
+          <a
+            href="https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Releases</a>
           <a href="https://github.com/agupta07505" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="https://www.linkedin.com/in/agupta07505" target="_blank" rel="noopener noreferrer">LinkedIn</a>
           <a href="mailto:agupta.07505@gmail.com">Email</a>
@@ -260,13 +503,18 @@
 
     <!-- Search Modal -->
     <div class="modal-backdrop" id="search-modal" hidden>
-      <div class="modal">
+      <div class="modal" role="dialog" aria-modal="true" aria-label="Search documentation">
         <div class="modal-search">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           <input id="search-input" type="text" placeholder="Search documentation…" autocomplete="off" />
           <kbd>Esc</kbd>
         </div>
         <div class="modal-results" id="search-results"></div>
+        <div class="modal-foot">
+          <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span>
+          <span><kbd>Enter</kbd> open</span>
+          <span><kbd>Esc</kbd> close</span>
+        </div>
       </div>
     </div>
 
