@@ -4,10 +4,23 @@
  * switching between problems has ZERO flash before the extension iframe mounts.
  */
 (() => {
-  const path = window.location.pathname.replace(/\/+$/, '');
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const isTarget =
+    path === '/' ||
+    path === '/top' ||
+    path === '/recent-actions' ||
+    path === '/ratings' ||
+    /^\/ratings\/page\/\d+$/.test(path) ||
+    path === '/gyms' ||
+    /^\/gyms\/page\/\d+$/.test(path) ||
     path === '/problemset' ||
     /^\/problemset\/page\/\d+$/.test(path) ||
+    path === '/problemset/status' ||
+    /^\/problemset\/status\/page\/\d+$/.test(path) ||
+    /^\/submissions\/[^/]+(?:\/page\/\d+)?$/.test(path) ||
+    /^\/contest\/\d+$/.test(path) ||
+    /^\/contest\/\d+\/(?:standings|status)(?:\/page\/\d+)?$/.test(path) ||
+    /^\/contest\/\d+\/my$/.test(path) ||
     /^\/problemset\/problem\//.test(path) ||
     /^\/contest\/[^/]+\/problem\//.test(path) ||
     /^\/gym\/[^/]+\/problem\//.test(path) ||
@@ -46,7 +59,7 @@
         background: ${bg} !important;
         overflow: hidden !important;
       }
-      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-profile-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill):not(#leetforces-pf-open-pill) {
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-profile-frame):not(#leetforces-portal-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill):not(#leetforces-pf-open-pill):not(#leetforces-pt-open-pill) {
         visibility: hidden !important;
       }
     `;
@@ -90,7 +103,8 @@
       document.getElementById('leetforces-workspace-frame') ||
       document.getElementById('leetforces-problemset-frame') ||
       document.getElementById('leetforces-contests-frame') ||
-      document.getElementById('leetforces-profile-frame');
+      document.getElementById('leetforces-profile-frame') ||
+      document.getElementById('leetforces-portal-frame');
     if (!hasFrame) removeCloak();
   }, 6000);
 })();

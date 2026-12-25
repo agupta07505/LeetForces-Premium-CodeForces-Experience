@@ -44,11 +44,27 @@
   "content_scripts": [
     {
       "matches": [
+        "https://codeforces.com/",
+        "https://codeforces.com/?*",
+        "https://codeforces.com/top",
+        "https://codeforces.com/top?*",
+        "https://codeforces.com/recent-actions",
+        "https://codeforces.com/recent-actions?*",
+        "https://codeforces.com/ratings",
+        "https://codeforces.com/ratings?*",
+        "https://codeforces.com/ratings/page/*",
+        "https://codeforces.com/gyms",
+        "https://codeforces.com/gyms?*",
+        "https://codeforces.com/gyms/page/*",
+        "https://codeforces.com/submissions/*",
+        "https://codeforces.com/contest/*",
         "https://codeforces.com/problemset",
         "https://codeforces.com/problemset?*",
         "https://codeforces.com/problemset/page/*",
+        "https://codeforces.com/problemset/status",
+        "https://codeforces.com/problemset/status?*",
+        "https://codeforces.com/problemset/status/page/*",
         "https://codeforces.com/problemset/problem/*",
-        "https://codeforces.com/contest/*/problem/*",
         "https://codeforces.com/gym/*/problem/*",
         "https://codeforces.com/problemsets/acmsguru/problem/*",
         "https://codeforces.com/contests",
@@ -58,13 +74,60 @@
       ],
       "exclude_matches": [
         "https://codeforces.com/problemset/submit*",
-        "https://codeforces.com/problemset/status*",
         "https://codeforces.com/problemset/standings*",
         "https://codeforces.com/contests/with/*",
-        "https://codeforces.com/contests/writer/*"
+        "https://codeforces.com/contests/writer/*",
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/contest/*/hacks*",
+        "https://codeforces.com/contest/*/room/*",
+        "https://codeforces.com/contest/*/virtual*",
+        "https://codeforces.com/contest/*/problems*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/profile/*/friends*"
       ],
       "js": ["early-cloak.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/*"
+      ],
+      "css": ["cf-global.css"],
+      "js": ["cf-global-theme.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/",
+        "https://codeforces.com/?*",
+        "https://codeforces.com/top",
+        "https://codeforces.com/top?*",
+        "https://codeforces.com/recent-actions",
+        "https://codeforces.com/recent-actions?*",
+        "https://codeforces.com/ratings",
+        "https://codeforces.com/ratings?*",
+        "https://codeforces.com/ratings/page/*",
+        "https://codeforces.com/gyms",
+        "https://codeforces.com/gyms?*",
+        "https://codeforces.com/gyms/page/*",
+        "https://codeforces.com/problemset/status",
+        "https://codeforces.com/problemset/status?*",
+        "https://codeforces.com/problemset/status/page/*",
+        "https://codeforces.com/submissions/*",
+        "https://codeforces.com/contest/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/contest/*/problems*",
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/contest/*/hacks*",
+        "https://codeforces.com/contest/*/room/*",
+        "https://codeforces.com/contest/*/virtual*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/contest/*/customtest*"
+      ],
+      "js": ["portal-content.js"],
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -106,8 +169,7 @@
       "matches": [
         "https://codeforces.com/contests",
         "https://codeforces.com/contests?*",
-        "https://codeforces.com/contests/page/*",
-        "https://codeforces.com/profile/*"
+        "https://codeforces.com/contests/page/*"
       ],
       "exclude_matches": [
         "https://codeforces.com/contests/with/*",
@@ -134,6 +196,7 @@
         "problemset.html",
         "contests.html",
         "profile.html",
+        "portal.html",
         "settings/settings.html",
         "popup.html",
         "folder-picker.html",

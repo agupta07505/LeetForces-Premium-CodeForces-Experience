@@ -6,17 +6,15 @@ import {
   Check,
   ChevronRight,
   Clock,
-  ExternalLink,
   ListChecks,
   Loader2,
   MapPin,
   MessageSquare,
-  Moon,
   Share2,
-  Sun,
   Trophy,
   Users,
 } from 'lucide-react';
+import { SiteHeader } from '../shared/components/SiteHeader';
 import { getDifficultyInfo } from '../shared/difficulty';
 import {
   fetchUserRatings,
@@ -469,59 +467,17 @@ export const ProfileApp: React.FC = () => {
 
   return (
     <div className="pf-shell">
-      <header className="lf-header pf-header">
-        <div className="lf-header-left">
-          <button
-            type="button"
-            className="lf-brand-btn"
-            onClick={() => navigate('https://codeforces.com/problemset')}
-          >
-            <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
-            <span>LeetForces</span>
-          </button>
-
-          <nav className="ps-nav">
-            <a
-              className="ps-nav-item"
-              href="https://codeforces.com/problemset"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('https://codeforces.com/problemset');
-              }}
-            >
-              Problems
-            </a>
-            <a
-              className="ps-nav-item"
-              href="https://codeforces.com/contests"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('https://codeforces.com/contests');
-              }}
-            >
-              Contests
-            </a>
-            <span className="ps-nav-item active">Profile</span>
-          </nav>
-        </div>
-
-        <div className="lf-header-right">
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            onClick={() => void toggleTheme()}
-            title={`Switch to ${settings.theme === 'amoled' ? 'Light' : 'AMOLED Dark'} mode`}
-          >
-            {settings.theme === 'amoled' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-          {isEmbedded && settings.showOriginalCFOnProblemset && (
-            <button type="button" className="lf-btn lf-btn-sm" onClick={closeOverlay}>
-              <ExternalLink size={12} />
-              <span className="lf-hide-mobile">Original CF</span>
-            </button>
-          )}
-        </div>
-      </header>
+      <SiteHeader
+        active="profile"
+        theme={settings.theme}
+        userHandle={settings.cfHandle || loggedInHandle || null}
+        isEmbedded={isEmbedded}
+        showOriginalCF={settings.showOriginalCFOnProblemset}
+        originalUrl={`https://codeforces.com/profile/${encodeURIComponent(profileHandle)}`}
+        onNavigate={navigate}
+        onToggleTheme={() => void toggleTheme()}
+        onCloseOverlay={closeOverlay}
+      />
 
       <main className="pf-layout">
         {loading ? (

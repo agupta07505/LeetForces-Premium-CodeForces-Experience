@@ -52,11 +52,11 @@ export interface ProfileMenuProps {
   isEmbedded: boolean;
   problemUrl?: string;
   onToggleTheme: () => void;
-  onOpenNotes: () => void;
-  onOpenSubmissions: () => void;
-  onOpenEditorSettings: () => void;
+  onOpenNotes?: () => void;
+  onOpenSubmissions?: () => void;
+  onOpenEditorSettings?: () => void;
   onOpenFullSettings: (section?: string) => void;
-  onOpenShortcuts: () => void;
+  onOpenShortcuts?: () => void;
   onNavigateUrl: (url: string) => void;
   onCloseOverlay: () => void;
 }
@@ -367,13 +367,21 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             <button
               type="button"
               className="lf-pm-tile"
-              onClick={() => closeAnd(onOpenNotes)}
+              onClick={() =>
+                closeAnd(() => {
+                  if (onOpenNotes) {
+                    onOpenNotes();
+                  } else {
+                    onNavigateUrl('https://codeforces.com/gyms');
+                  }
+                })
+              }
               role="menuitem"
             >
               <span className="lf-pm-tile-ico blue">
                 <NotebookPen size={19} />
               </span>
-              <span className="lf-pm-tile-lbl">Notes</span>
+              <span className="lf-pm-tile-lbl">{onOpenNotes ? 'Notes' : 'Gyms'}</span>
             </button>
 
             <button
@@ -391,7 +399,19 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             <button
               type="button"
               className="lf-pm-tile"
-              onClick={() => closeAnd(onOpenSubmissions)}
+              onClick={() =>
+                closeAnd(() => {
+                  if (onOpenSubmissions) {
+                    onOpenSubmissions();
+                  } else {
+                    onNavigateUrl(
+                      effectiveHandle
+                        ? `https://codeforces.com/submissions/${encodeURIComponent(effectiveHandle)}`
+                        : 'https://codeforces.com/problemset/status'
+                    );
+                  }
+                })
+              }
               role="menuitem"
             >
               <span className="lf-pm-tile-ico orange">
@@ -402,15 +422,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           </div>
 
           <div className="lf-pm-list">
-            <button
-              type="button"
-              className="lf-pm-row"
-              onClick={() => closeAnd(onOpenEditorSettings)}
-              role="menuitem"
-            >
-              <SlidersHorizontal size={16} className="lf-pm-row-ico" />
-              <span className="lf-pm-row-lbl">Editor Settings</span>
-            </button>
+            {onOpenEditorSettings && (
+              <button
+                type="button"
+                className="lf-pm-row"
+                onClick={() => closeAnd(onOpenEditorSettings)}
+                role="menuitem"
+              >
+                <SlidersHorizontal size={16} className="lf-pm-row-ico" />
+                <span className="lf-pm-row-lbl">Editor Settings</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -419,7 +441,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <Settings size={16} className="lf-pm-row-ico" />
-              <span className="lf-pm-row-lbl">All Settings</span>
+              <span className="lf-pm-row-lbl">{onOpenEditorSettings ? 'All Settings' : 'Settings'}</span>
             </button>
 
             <button
@@ -432,15 +454,17 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               <span className="lf-pm-row-lbl">GitHub Auto-Save</span>
             </button>
 
-            <button
-              type="button"
-              className="lf-pm-row"
-              onClick={() => closeAnd(onOpenShortcuts)}
-              role="menuitem"
-            >
-              <Keyboard size={16} className="lf-pm-row-ico" />
-              <span className="lf-pm-row-lbl">Shortcuts</span>
-            </button>
+            {onOpenShortcuts && (
+              <button
+                type="button"
+                className="lf-pm-row"
+                onClick={() => closeAnd(onOpenShortcuts)}
+                role="menuitem"
+              >
+                <Keyboard size={16} className="lf-pm-row-ico" />
+                <span className="lf-pm-row-lbl">Shortcuts</span>
+              </button>
+            )}
 
             <button
               type="button"
