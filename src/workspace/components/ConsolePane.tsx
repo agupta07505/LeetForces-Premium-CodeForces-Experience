@@ -1,21 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
-  CheckCircle2,
   CheckSquare,
   ChevronDown,
   ChevronUp,
-  Clock,
   Code2,
   ExternalLink,
   Maximize2,
   Minimize2,
-  Minus,
   Plus,
   Terminal,
   X,
-  XCircle,
 } from 'lucide-react';
+import {
+  IoCheckmarkCircle,
+  IoCloseCircle,
+  IoRemoveCircle,
+  IoTime,
+} from 'react-icons/io5';
 import type {
   JavaSignature,
   RunBatchResult,
@@ -225,31 +226,15 @@ function renderDiffText(text: string, other: string, cls: string): React.ReactNo
 function renderCaseIcon(r?: TestCaseResult) {
   if (!r) return null;
   if (r.noExpected) {
-    return (
-      <span className="lf-lc-res-ico neutral" aria-label="Not verified">
-        <Minus size={10} strokeWidth={3} />
-      </span>
-    );
+    return <IoRemoveCircle size={15} className="lf-lc-res-ico neutral" aria-label="Not verified" />;
   }
   if (r.verdict === 'TLE' || r.verdict === 'MLE') {
-    return (
-      <span className="lf-lc-res-ico warn" aria-label={r.verdict}>
-        <Clock size={10} strokeWidth={2.75} />
-      </span>
-    );
+    return <IoTime size={15} className="lf-lc-res-ico warn" aria-label={r.verdict} />;
   }
   if (r.passed) {
-    return (
-      <span className="lf-lc-res-ico pass" aria-label="Accepted">
-        <Check size={10} strokeWidth={3.25} />
-      </span>
-    );
+    return <IoCheckmarkCircle size={15} className="lf-lc-res-ico pass" aria-label="Accepted" />;
   }
-  return (
-    <span className="lf-lc-res-ico fail" aria-label="Wrong Answer">
-      <X size={10} strokeWidth={3.25} />
-    </span>
-  );
+  return <IoCloseCircle size={15} className="lf-lc-res-ico fail" aria-label="Wrong Answer" />;
 }
 
 export const ConsolePane: React.FC<ConsolePaneProps> = ({
@@ -563,11 +548,11 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <span className={`lf-lc-verdict ${headline.cls}`}>
                     {headline.cls === 'pass' ? (
-                      <CheckCircle2 size={18} strokeWidth={2.4} />
+                      <IoCheckmarkCircle size={21} />
                     ) : headline.cls === 'fail' ? (
-                      <XCircle size={18} strokeWidth={2.4} />
+                      <IoCloseCircle size={21} />
                     ) : headline.cls === 'warn' ? (
-                      <Clock size={18} strokeWidth={2.4} />
+                      <IoTime size={21} />
                     ) : null}
                     <span>{headline.label}</span>
                   </span>

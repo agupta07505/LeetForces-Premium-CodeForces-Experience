@@ -3,16 +3,17 @@ import {
   ChevronRight,
   Contrast,
   ExternalLink,
-  Flame,
-  History,
   Keyboard,
-  ListChecks,
   LogIn,
-  NotebookPen,
-  PieChart,
-  Trophy,
   User,
 } from 'lucide-react';
+import { FaFire, FaTrophy } from 'react-icons/fa6';
+import {
+  HiBookOpen,
+  HiChartPie,
+  HiClipboardDocumentList,
+  HiClock,
+} from 'react-icons/hi2';
 import { getCfRankColor } from '../../shared/contestApi';
 import type { AppTheme } from '../../shared/types';
 
@@ -251,7 +252,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
           }
           aria-label={`${streakCount} day streak`}
         >
-          <Flame size={15} fill={streakCount > 0 ? 'currentColor' : 'none'} />
+          <FaFire size={14} />
           <span>{streakCount}</span>
         </button>
       )}
@@ -340,7 +341,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <span className="lf-pm-tile-ico green">
-                <ListChecks size={19} />
+                <HiClipboardDocumentList size={21} />
               </span>
               <span className="lf-pm-tile-lbl">Problems</span>
             </button>
@@ -352,7 +353,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <span className="lf-pm-tile-ico amber">
-                <Trophy size={19} />
+                <FaTrophy size={18} />
               </span>
               <span className="lf-pm-tile-lbl">Contests</span>
             </button>
@@ -372,7 +373,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <span className="lf-pm-tile-ico blue">
-                <NotebookPen size={19} />
+                <HiBookOpen size={20} />
               </span>
               <span className="lf-pm-tile-lbl">{onOpenNotes ? 'Notes' : 'Gyms'}</span>
             </button>
@@ -384,7 +385,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <span className="lf-pm-tile-ico teal">
-                <PieChart size={19} />
+                <HiChartPie size={21} />
               </span>
               <span className="lf-pm-tile-lbl">Progress</span>
             </button>
@@ -408,7 +409,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
               role="menuitem"
             >
               <span className="lf-pm-tile-ico orange">
-                <History size={19} />
+                <HiClock size={20} />
               </span>
               <span className="lf-pm-tile-lbl">Submissions</span>
             </button>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { IoCheckmark } from 'react-icons/io5';
 import type { CfUserRatingEntry } from '../shared/contestApi';
 import { getCfRankColor } from '../shared/contestApi';
 
@@ -234,63 +235,15 @@ export const SolvedRing: React.FC<{
           <strong>{totalSolved}</strong>
           <span>/{totalProblems || '—'}</span>
         </div>
-        <div className="pf-ring-sub">✓ Solved</div>
+        <div className="pf-ring-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+          <IoCheckmark size={13} style={{ color: 'var(--green)' }} />
+          <span>Solved</span>
+        </div>
         <div className="pf-ring-att">{attempting} Attempting</div>
       </div>
     </div>
   );
 };
-
-/* ── Hexagon Achievement Badge ── */
-export const BadgeHex: React.FC<{
-  label: string;
-  sub: string;
-  accent: string;
-  dark: string;
-}> = ({ label, sub, accent, dark }) => (
-  <div className="pf-badge-item" title={`${label} — ${sub}`}>
-    <svg width="54" height="58" viewBox="0 0 54 58" aria-hidden="true">
-      <defs>
-        <linearGradient id={`bg-${label.replace(/\W+/g, '')}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={accent} />
-          <stop offset="100%" stopColor={dark} />
-        </linearGradient>
-      </defs>
-      <polygon
-        points="27,3 50,16 50,42 27,55 4,42 4,16"
-        fill={`url(#bg-${label.replace(/\W+/g, '')})`}
-        stroke="rgba(255,255,255,0.45)"
-        strokeWidth="2"
-      />
-      <polygon
-        points="27,9 44,19 44,39 27,49 10,39 10,19"
-        fill="rgba(0,0,0,0.22)"
-      />
-      <text
-        x="27"
-        y="31"
-        textAnchor="middle"
-        fill="#ffffff"
-        fontSize="12"
-        fontWeight="700"
-        fontFamily="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-      >
-        {label}
-      </text>
-      <text
-        x="27"
-        y="41"
-        textAnchor="middle"
-        fill="rgba(255,255,255,0.85)"
-        fontSize="7"
-        fontWeight="600"
-        fontFamily="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
-      >
-        {sub}
-      </text>
-    </svg>
-  </div>
-);
 
 /* ── 53-Week Submission Activity Heatmap ── */
 export const SubmissionHeatmap: React.FC<{

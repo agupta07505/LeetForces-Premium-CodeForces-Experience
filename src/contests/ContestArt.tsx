@@ -1,67 +1,12 @@
 import React from 'react';
+import { FaTrophy } from 'react-icons/fa6';
 import type { ContestVisualKind } from '../shared/contestApi';
 
-/** Crisp golden trophy matching the reference Contest hero. */
+/** Crisp trophy icon from react-icons inside a soft golden emblem disc. */
 export const TrophyIllustration: React.FC = () => (
-  <svg width="86" height="86" viewBox="0 0 96 96" fill="none" aria-hidden="true" className="ct-trophy-svg">
-    <defs>
-      <linearGradient id="lf-cup" x1="28" y1="12" x2="68" y2="62" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#ffe28a" />
-        <stop offset="48%" stopColor="#f5b43c" />
-        <stop offset="100%" stopColor="#d98218" />
-      </linearGradient>
-      <linearGradient id="lf-cup-shine" x1="34" y1="16" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#fff8d6" stopOpacity="0.9" />
-        <stop offset="100%" stopColor="#fff8d6" stopOpacity="0" />
-      </linearGradient>
-      <linearGradient id="lf-base" x1="30" y1="74" x2="66" y2="86" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#f7c85c" />
-        <stop offset="100%" stopColor="#c97413" />
-      </linearGradient>
-    </defs>
-    {/* Ground shadow */}
-    <ellipse cx="48" cy="86" rx="22" ry="4" fill="#d98218" fillOpacity="0.18" />
-    {/* Handles */}
-    <path
-      d="M27 22H18C18 37 24 44 33 45"
-      stroke="#e69f28"
-      strokeWidth="6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M69 22H78C78 37 72 44 63 45"
-      stroke="#e69f28"
-      strokeWidth="6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    {/* Cup body */}
-    <path
-      d="M26 14H70V34C70 48.5 60 58 48 58C36 58 26 48.5 26 34V14Z"
-      fill="url(#lf-cup)"
-      stroke="#c87b16"
-      strokeWidth="1.5"
-    />
-    <path d="M32 16H44V34C44 45 42 52 38 54C33 49 31 41 31 33L32 16Z" fill="url(#lf-cup-shine)" />
-    {/* Emblem ring */}
-    <circle cx="48" cy="34" r="10.5" fill="#fff7db" fillOpacity="0.28" stroke="#fff3be" strokeWidth="1.5" />
-    <path
-      d="M44 34.5L47 37.5L53 31"
-      stroke="#fffdf0"
-      strokeWidth="2.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    {/* Rim */}
-    <rect x="23" y="11" width="50" height="6" rx="3" fill="#ffdf7d" stroke="#c87b16" strokeWidth="1.2" />
-    {/* Stem */}
-    <rect x="42.5" y="57" width="11" height="14" rx="2" fill="url(#lf-cup)" />
-    <ellipse cx="48" cy="70" rx="10" ry="3" fill="#e59a22" />
-    {/* Pedestal */}
-    <path d="M32 76C32 73.2 34.2 71 37 71H59C61.8 71 64 73.2 64 76V82H32V76Z" fill="url(#lf-base)" />
-    <rect x="28" y="80" width="40" height="5" rx="2.5" fill="#c97413" />
-  </svg>
+  <span className="ct-trophy-badge" aria-hidden="true">
+    <FaTrophy size={44} />
+  </span>
 );
 
 /** Artistic dark banner SVG for the two featured upcoming contest cards. */

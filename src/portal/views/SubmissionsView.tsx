@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Loader2, RefreshCw, Search, XCircle } from 'lucide-react';
+import { ExternalLink, Loader2, RefreshCw, Search } from 'lucide-react';
+import {
+  IoCheckmarkCircle,
+  IoCloseCircle,
+  IoTime,
+  IoWarning,
+} from 'react-icons/io5';
 import {
   fetchStatusSubmissions,
   formatMemoryShort,
@@ -249,15 +255,15 @@ export const SubmissionsView: React.FC<SubmissionsViewProps> = ({
                       <td>
                         <span className={`pt-verdict ${badge.tone}`}>
                           {badge.tone === 'ac' ? (
-                            <CheckCircle2 size={12} strokeWidth={2.4} />
+                            <IoCheckmarkCircle size={14} />
                           ) : badge.tone === 'wa' ? (
-                            <XCircle size={12} strokeWidth={2.4} />
+                            <IoCloseCircle size={14} />
                           ) : badge.tone === 'tle' ? (
-                            <Clock size={12} strokeWidth={2.4} />
+                            <IoTime size={14} />
                           ) : badge.tone === 'pending' ? (
-                            <Loader2 size={12} className="lf-spin" />
+                            <Loader2 size={13} className="lf-spin" />
                           ) : (
-                            <AlertTriangle size={12} strokeWidth={2.4} />
+                            <IoWarning size={14} />
                           )}
                           <span>
                             {badge.label}
