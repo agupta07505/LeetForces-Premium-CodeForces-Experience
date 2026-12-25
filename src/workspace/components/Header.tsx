@@ -9,7 +9,8 @@ import {
   Play,
   Settings,
 } from 'lucide-react';
-import type { SyncStatus, TimerState } from '../../shared/types';
+import type { AppTheme, SyncStatus, TimerState } from '../../shared/types';
+import { ProfileMenu } from './ProfileMenu';
 
 interface HeaderProps {
   hasProblem: boolean;
@@ -22,12 +23,23 @@ interface HeaderProps {
   timer: TimerState;
   displaySeconds: number;
   syncStatus: SyncStatus;
+  userHandle: string | null;
+  theme: AppTheme;
+  isEmbedded: boolean;
+  problemUrl?: string;
   onRun: () => void;
   onSubmit: () => void;
   onToggleTimer: () => void;
+  onToggleTheme: () => void;
   onOpenSettings: () => void;
+  onOpenFullSettings: (section?: string) => void;
+  onOpenNotes: () => void;
+  onOpenSubmissions: () => void;
+  onOpenShortcuts: () => void;
   onGoProblemset: () => void;
   onOpenProblemList: () => void;
+  onNavigateUrl: (url: string) => void;
+  onCloseOverlay: () => void;
   onGoPrev: () => void;
   onGoNext: () => void;
 }
@@ -54,12 +66,23 @@ export const Header: React.FC<HeaderProps> = ({
   timer,
   displaySeconds,
   syncStatus,
+  userHandle,
+  theme,
+  isEmbedded,
+  problemUrl,
   onRun,
   onSubmit,
   onToggleTimer,
+  onToggleTheme,
   onOpenSettings,
+  onOpenFullSettings,
+  onOpenNotes,
+  onOpenSubmissions,
+  onOpenShortcuts,
   onGoProblemset,
   onOpenProblemList,
+  onNavigateUrl,
+  onCloseOverlay,
   onGoPrev,
   onGoNext,
 }) => {
@@ -154,6 +177,17 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="lf-header-right">
+        <button
+          type="button"
+          className="lf-btn lf-btn-icon lf-settings-btn"
+          onClick={onOpenSettings}
+          title="Editor Settings"
+          aria-label="Editor Settings"
+        >
+          <Settings size={16} />
+          {needsDot && <span className={`lf-status-dot ${syncStatus.state}`} />}
+        </button>
+
         {showTimer && (
           <button
             type="button"
@@ -166,16 +200,20 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <button
-          type="button"
-          className="lf-btn lf-btn-icon lf-settings-btn"
-          onClick={onOpenSettings}
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Settings size={16} />
-          {needsDot && <span className={`lf-status-dot ${syncStatus.state}`} />}
-        </button>
+        <ProfileMenu
+          userHandle={userHandle}
+          theme={theme}
+          isEmbedded={isEmbedded}
+          problemUrl={problemUrl}
+          onToggleTheme={onToggleTheme}
+          onOpenNotes={onOpenNotes}
+          onOpenSubmissions={onOpenSubmissions}
+          onOpenEditorSettings={onOpenSettings}
+          onOpenFullSettings={onOpenFullSettings}
+          onOpenShortcuts={onOpenShortcuts}
+          onNavigateUrl={onNavigateUrl}
+          onCloseOverlay={onCloseOverlay}
+        />
       </div>
     </header>
   );

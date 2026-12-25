@@ -1638,12 +1638,33 @@ export const App: React.FC = () => {
         timer={state.timer}
         displaySeconds={displayTimerSec}
         syncStatus={syncStatus}
+        userHandle={settings.cfHandle || problem.userHandle || null}
+        theme={settings.theme}
+        isEmbedded={isEmbedded}
+        problemUrl={problem.url}
         onRun={handleRunAll}
         onSubmit={() => void handleSubmit()}
         onToggleTimer={handleToggleTimer}
+        onToggleTheme={() => updateSettings({ theme: settings.theme === 'amoled' ? 'light' : 'amoled' })}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenFullSettings={(section) => {
+          chrome.runtime.sendMessage(
+            section ? { type: 'OPEN_SETTINGS_PAGE', section } : { type: 'OPEN_SETTINGS_PAGE' }
+          );
+        }}
+        onOpenNotes={() => {
+          if (settings.hideProblemPane) updateSettings({ hideProblemPane: false });
+          setLeftTab('notes');
+        }}
+        onOpenSubmissions={() => {
+          if (settings.hideProblemPane) updateSettings({ hideProblemPane: false });
+          setLeftTab('submissions');
+        }}
+        onOpenShortcuts={() => setShowShortcuts(true)}
         onGoProblemset={handleGoProblemset}
         onOpenProblemList={handleOpenProblemList}
+        onNavigateUrl={handleNavigateProblemUrl}
+        onCloseOverlay={handleCloseOverlay}
         onGoPrev={() => {
           if (adjacentProblems.prevUrl) handleNavigateProblemUrl(adjacentProblems.prevUrl);
         }}
