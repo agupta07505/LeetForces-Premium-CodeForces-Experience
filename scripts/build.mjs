@@ -16,6 +16,7 @@ async function buildExtension() {
 
   const scripts = [
     { name: 'background', entry: 'src/background/background.ts', out: 'background.js', format: 'es' },
+    { name: 'earlyCloak', entry: 'src/content/earlyCloak.ts', out: 'early-cloak.js', format: 'iife' },
     { name: 'content', entry: 'src/content/content.ts', out: 'content.js', format: 'iife' },
     { name: 'problemsetContent', entry: 'src/content/problemsetContent.ts', out: 'problemset-content.js', format: 'iife' },
     { name: 'contestsContent', entry: 'src/content/contestsContent.ts', out: 'contests-content.js', format: 'iife' },

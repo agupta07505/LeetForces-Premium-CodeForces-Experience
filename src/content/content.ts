@@ -42,6 +42,34 @@ function initLeetForcesHost() {
   let togglePill: HTMLButtonElement | null = null;
   let cachedProblem: ProblemData | null = null;
   let prevBodyOverflow = '';
+  let activeTheme: 'light' | 'amoled' = 'light';
+
+  function syncHints(autoOpen: boolean, theme: 'light' | 'amoled') {
+    activeTheme = theme;
+    try {
+      window.localStorage.setItem('lf_auto_open', autoOpen ? '1' : '0');
+      window.localStorage.setItem('lf_theme', theme);
+    } catch {
+      // ignore
+    }
+  }
+
+  function removeCloak() {
+    document.getElementById('leetforces-early-cloak')?.remove();
+  }
+
+  function ensureCloak(bg: string) {
+    let style = document.getElementById('leetforces-early-cloak') as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'leetforces-early-cloak';
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = `
+      html, body { background: ${bg} !important; overflow: hidden !important; }
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-open-pill) { visibility: hidden !important; }
+    `;
+  }
 
   function readTokensFromBridge(): Promise<CfTokens> {
     return new Promise((resolve) => {
@@ -543,7 +571,10 @@ function initLeetForcesHost() {
   }
 
   function showOverlay() {
+    const bg = activeTheme === 'amoled' ? '#000000' : '#f0f0f0';
+    ensureCloak(bg);
     if (iframe) {
+      iframe.style.background = bg;
       iframe.style.display = 'block';
       if (togglePill) togglePill.style.display = 'none';
       prevBodyOverflow = document.documentElement.style.overflow;
@@ -553,7 +584,9 @@ function initLeetForcesHost() {
 
     const el = document.createElement('iframe');
     el.id = 'leetforces-workspace-frame';
-    const src = chrome.runtime.getURL(`workspace.html?nonce=${encodeURIComponent(nonce)}&problemKey=${encodeURIComponent(urlInfo.key)}`);
+    const src = chrome.runtime.getURL(
+      `workspace.html?nonce=${encodeURIComponent(nonce)}&problemKey=${encodeURIComponent(urlInfo.key)}&theme=${encodeURIComponent(activeTheme)}`
+    );
     el.src = src;
     el.allow = 'clipboard-read; clipboard-write';
     Object.assign(el.style, {
@@ -563,7 +596,7 @@ function initLeetForcesHost() {
       height: '100vh',
       border: 'none',
       zIndex: '2147483640',
-      background: '#f0f0f0',
+      background: bg,
     });
     document.body.appendChild(el);
     iframe = el;
@@ -574,6 +607,7 @@ function initLeetForcesHost() {
 
   function hideOverlay() {
     if (iframe) iframe.style.display = 'none';
+    removeCloak();
     document.documentElement.style.overflow = prevBodyOverflow || '';
     ensureTogglePill();
     if (togglePill) togglePill.style.display = 'inline-flex';
@@ -687,12 +721,23 @@ function initLeetForcesHost() {
     return false;
   });
 
+  // Keep localStorage hints synchronized when theme or auto-open changes
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
+    const s = changes.lf_settings_v1.newValue as { autoOpenOnCF?: boolean; theme?: string };
+    syncHints(s.autoOpenOnCF ?? true, s.theme === 'amoled' ? 'amoled' : 'light');
+  });
+
   // Respect user's auto-open preference
   chrome.storage.local.get('lf_settings_v1').then((res) => {
-    const autoOpen = (res.lf_settings_v1 as { autoOpenOnCF?: boolean } | undefined)?.autoOpenOnCF ?? true;
+    const s = res.lf_settings_v1 as { autoOpenOnCF?: boolean; theme?: string } | undefined;
+    const autoOpen = s?.autoOpenOnCF ?? true;
+    const theme = s?.theme === 'amoled' ? 'amoled' : 'light';
+    syncHints(autoOpen, theme);
     if (autoOpen) {
       showOverlay();
     } else {
+      removeCloak();
       ensureTogglePill();
     }
   });

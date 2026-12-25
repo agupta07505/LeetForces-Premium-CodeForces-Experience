@@ -1,6 +1,9 @@
 import React from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   CloudUpload,
+  List,
   Loader2,
   Pause,
   Play,
@@ -14,6 +17,8 @@ interface HeaderProps {
   isRunning: boolean;
   isSubmitting: boolean;
   canSubmitSamePage: boolean;
+  canGoPrev: boolean;
+  canGoNext: boolean;
   timer: TimerState;
   displaySeconds: number;
   syncStatus: SyncStatus;
@@ -22,6 +27,9 @@ interface HeaderProps {
   onToggleTimer: () => void;
   onOpenSettings: () => void;
   onGoProblemset: () => void;
+  onOpenProblemList: () => void;
+  onGoPrev: () => void;
+  onGoNext: () => void;
 }
 
 function formatClock(totalSec: number): string {
@@ -41,6 +49,8 @@ export const Header: React.FC<HeaderProps> = ({
   isRunning,
   isSubmitting,
   canSubmitSamePage,
+  canGoPrev,
+  canGoNext,
   timer,
   displaySeconds,
   syncStatus,
@@ -49,6 +59,9 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTimer,
   onOpenSettings,
   onGoProblemset,
+  onOpenProblemList,
+  onGoPrev,
+  onGoNext,
 }) => {
   const isOver = timer.mode === 'countdown' && displaySeconds < 0;
   const needsDot =
@@ -61,17 +74,53 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="lf-header-left">
         <button
           type="button"
-          className="lf-brand-btn"
+          className="lf-brand-btn lf-brand-icon-only"
           onClick={onGoProblemset}
-          title="Go to Codeforces Problemset"
+          title="Go to Problemset"
+          aria-label="Go to Problemset"
         >
           <img
             src="./icons/icon32.png"
             alt="LeetForces"
             className="lf-brand-img"
           />
-          <span className="lf-hide-mobile">LeetForces</span>
         </button>
+
+        <span className="lf-header-div" aria-hidden="true" />
+
+        <div className="lf-prob-nav">
+          <button
+            type="button"
+            className="lf-prob-list-btn"
+            onClick={onOpenProblemList}
+            title="Open Problem List"
+          >
+            <List size={14} />
+            <span className="lf-hide-mobile">Problem List</span>
+          </button>
+
+          <button
+            type="button"
+            className="lf-prob-arrow-btn"
+            disabled={!canGoPrev}
+            onClick={onGoPrev}
+            title="Previous problem"
+            aria-label="Previous problem"
+          >
+            <ChevronLeft size={15} />
+          </button>
+
+          <button
+            type="button"
+            className="lf-prob-arrow-btn"
+            disabled={!canGoNext}
+            onClick={onGoNext}
+            title="Next problem"
+            aria-label="Next problem"
+          >
+            <ChevronRight size={15} />
+          </button>
+        </div>
       </div>
 
       <div className="lf-header-center">

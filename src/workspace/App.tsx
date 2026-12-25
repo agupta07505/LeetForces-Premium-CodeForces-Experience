@@ -100,6 +100,14 @@ import {
 } from '../shared/runner';
 import { resolveCasesWithOracle } from '../shared/oracle';
 import {
+  getAdjacentProblems,
+  loadCachedProblemList,
+  loadSolveStatusMap,
+  type ProblemListItem,
+  type ProblemSolveStatus,
+} from '../shared/problemList';
+import { ProblemListDrawer } from './components/ProblemListDrawer';
+import {
   fetchLatestSubmissionForProblem,
   fetchProblemRatingFallback,
   fetchUserProblemSubmissions,
@@ -171,6 +179,11 @@ export const App: React.FC = () => {
   const [showJavaSigModal, setShowJavaSigModal] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showMainPreview, setShowMainPreview] = useState(false);
+  const [showProblemList, setShowProblemList] = useState(false);
+  const [problemList, setProblemList] = useState<ProblemListItem[]>([]);
+  const [problemListLoading, setProblemListLoading] = useState(false);
+  const [problemListError, setProblemListError] = useState('');
+  const [problemStatusMap, setProblemStatusMap] = useState<Record<string, ProblemSolveStatus>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [clockTick, setClockTick] = useState(0);
 
@@ -1571,6 +1584,65 @@ export const App: React.FC = () => {
     }
   }, [isEmbedded, nonce]);
 
+  const handleNavigateProblemUrl = useCallback(
+    (targetUrl: string) => {
+      if (isEmbedded) {
+        window.parent.postMessage(
+          { channel: MESSAGE_CHANNEL, nonce, type: 'NAVIGATE_URL', url: targetUrl },
+          '*'
+        );
+      } else {
+        window.location.href = targetUrl;
+      }
+    },
+    [isEmbedded, nonce]
+  );
+
+  // Load cached problem list in background so < / > and Problem List drawer are instant
+  useEffect(() => {
+    if (!problem) return;
+    let cancelled = false;
+    loadCachedProblemList()
+      .then((items) => {
+        if (!cancelled) setProblemList(items);
+      })
+      .catch(() => {
+        // Retry visibly when user opens the drawer
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [problem]);
+
+  const ensureProblemListAndStatus = useCallback(async () => {
+    if (problemList.length === 0) {
+      setProblemListLoading(true);
+      setProblemListError('');
+      try {
+        const items = await loadCachedProblemList();
+        setProblemList(items);
+      } catch (err) {
+        setProblemListError(err instanceof Error ? err.message : 'Unable to load problem list.');
+      } finally {
+        setProblemListLoading(false);
+      }
+    }
+    const handle = settingsRef.current.cfHandle || problemRef.current?.userHandle || null;
+    loadSolveStatusMap(handle)
+      .then((map) => setProblemStatusMap(map))
+      .catch(() => {});
+  }, [problemList.length]);
+
+  const handleOpenProblemList = useCallback(() => {
+    setShowProblemList(true);
+    void ensureProblemListAndStatus();
+  }, [ensureProblemListAndStatus]);
+
+  const adjacentProblems = useMemo(() => {
+    if (!problem) return { prevUrl: null, nextUrl: null };
+    return getAdjacentProblems(problemList, problem.contestId, problem.index, problem.siteType);
+  }, [problem, problemList]);
+
   const handleOpenInCodeforces = useCallback(() => {
     const p = problemRef.current;
     if (!p) return;
@@ -1620,6 +1692,8 @@ export const App: React.FC = () => {
         isRunning={isRunning}
         isSubmitting={isSubmitting}
         canSubmitSamePage={isEmbedded}
+        canGoPrev={Boolean(adjacentProblems.prevUrl)}
+        canGoNext={Boolean(adjacentProblems.nextUrl)}
         timer={state.timer}
         displaySeconds={displayTimerSec}
         syncStatus={syncStatus}
@@ -1628,6 +1702,13 @@ export const App: React.FC = () => {
         onToggleTimer={handleToggleTimer}
         onOpenSettings={() => setShowSettings(true)}
         onGoProblemset={handleGoProblemset}
+        onOpenProblemList={handleOpenProblemList}
+        onGoPrev={() => {
+          if (adjacentProblems.prevUrl) handleNavigateProblemUrl(adjacentProblems.prevUrl);
+        }}
+        onGoNext={() => {
+          if (adjacentProblems.nextUrl) handleNavigateProblemUrl(adjacentProblems.nextUrl);
+        }}
       />
 
       {submitBanner && (
@@ -1858,6 +1939,20 @@ export const App: React.FC = () => {
       )}
 
       {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+
+      <ProblemListDrawer
+        open={showProblemList}
+        loading={problemListLoading}
+        error={problemListError}
+        problems={problemList}
+        statusMap={problemStatusMap}
+        currentContestId={problem.contestId}
+        currentIndex={problem.index}
+        currentSiteType={problem.siteType}
+        onSelectUrl={handleNavigateProblemUrl}
+        onOpenProblemset={handleGoProblemset}
+        onClose={() => setShowProblemList(false)}
+      />
 
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 

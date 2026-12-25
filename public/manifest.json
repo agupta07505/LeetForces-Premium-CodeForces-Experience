@@ -40,6 +40,29 @@
   "content_scripts": [
     {
       "matches": [
+        "https://codeforces.com/problemset",
+        "https://codeforces.com/problemset?*",
+        "https://codeforces.com/problemset/page/*",
+        "https://codeforces.com/problemset/problem/*",
+        "https://codeforces.com/contest/*/problem/*",
+        "https://codeforces.com/gym/*/problem/*",
+        "https://codeforces.com/problemsets/acmsguru/problem/*",
+        "https://codeforces.com/contests",
+        "https://codeforces.com/contests?*",
+        "https://codeforces.com/contests/page/*"
+      ],
+      "exclude_matches": [
+        "https://codeforces.com/problemset/submit*",
+        "https://codeforces.com/problemset/status*",
+        "https://codeforces.com/problemset/standings*",
+        "https://codeforces.com/contests/with/*",
+        "https://codeforces.com/contests/writer/*"
+      ],
+      "js": ["early-cloak.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://codeforces.com/problemset/problem/*",
         "https://codeforces.com/contest/*/problem/*",
         "https://codeforces.com/gym/*/problem/*",
@@ -47,7 +70,7 @@
       ],
       "js": ["page-bridge.js"],
       "world": "MAIN",
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -57,7 +80,7 @@
         "https://codeforces.com/problemsets/acmsguru/problem/*"
       ],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -72,7 +95,7 @@
         "https://codeforces.com/problemset/standings*"
       ],
       "js": ["problemset-content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -85,7 +108,7 @@
         "https://codeforces.com/contests/writer/*"
       ],
       "js": ["contests-content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_end"
     }
   ],
   "web_accessible_resources": [
