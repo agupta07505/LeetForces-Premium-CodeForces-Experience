@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Calendar, ChevronDown, Code2, GraduationCap, HelpCircle, Search, Settings, Users } from 'lucide-react';
 import type { AppTheme } from '../types';
 import { ProfileMenu } from '../../workspace/components/ProfileMenu';
+import { UpdateBanner } from './UpdateBanner';
 
 export type NavSection =
   | 'home'
@@ -203,6 +204,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           />
         </div>
       </div>
+      <UpdateBanner />
     </header>
   );
 };

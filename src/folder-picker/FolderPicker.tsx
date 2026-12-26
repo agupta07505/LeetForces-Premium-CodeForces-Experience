@@ -83,10 +83,12 @@ export const FolderPicker: React.FC = () => {
         </div>
 
         <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-          Choose a directory on your PC (for example, <code>~/LeetForces</code>). Every problem's{' '}
-          <code>Solution.java</code>, <code>Main.java</code>, <code>solution.cpp</code>,{' '}
-          <code>solution.py</code>, <code>solution.js</code>, <code>testcases.json</code>,{' '}
-          <code>history.json</code>, and <code>meta.json</code> will sync there automatically in real time.
+          Choose a directory on your PC (for example, <code>~/LeetForces</code>). Each problem saves
+          its active solution file directly inside the problem folder (e.g.{' '}
+          <code>69A_Young_Physicist/Solution.java</code>), while wrappers, other language drafts,{' '}
+          <code>problem.md</code>, <code>testcases.json</code>, <code>history.json</code>,{' '}
+          <code>meta.json</code>, and <code>notes.md</code> are kept neatly inside a{' '}
+          <code>details/</code> subfolder.
         </p>
 
         {existingName && !done && (

@@ -788,6 +788,11 @@ function generateParamReadLines(params: JavaParamSpec[]): string[] {
       p.type === 'List<Long>' ||
       p.type === 'List<String>'
     ) {
+      if (p.type === 'char[]') {
+        lines.push(`char[] ${p.name} = in.next().toCharArray();`);
+        continue;
+      }
+
       const lenExpr =
         p.lenParam ||
         (mode === 'array-by-prev-param' && prevIntVar ? prevIntVar : null) ||
@@ -813,8 +818,6 @@ function generateParamReadLines(params: JavaParamSpec[]): string[] {
       } else if (p.type === 'String[]') {
         lines.push(`String[] ${p.name} = new String[${sizeVar}];`);
         lines.push(`for (int __i = 0; __i < ${sizeVar}; __i++) ${p.name}[__i] = in.next();`);
-      } else if (p.type === 'char[]') {
-        lines.push(`char[] ${p.name} = in.next().toCharArray();`);
       } else if (p.type === 'List<Integer>') {
         lines.push(`List<Integer> ${p.name} = new ArrayList<>(${sizeVar});`);
         lines.push(`for (int __i = 0; __i < ${sizeVar}; __i++) ${p.name}.add(in.nextInt());`);
@@ -837,10 +840,13 @@ function generateParamReadLines(params: JavaParamSpec[]): string[] {
     ) {
       if (mode === 'edge-list-by-prev-two') {
         const edgeRows = p.lenParam || intVars[1] || intVars[0] || `in.nextInt()`;
+        const edgeElem = p.type === 'long[][]' ? 'long' : 'int';
         lines.push(`int __rows_${i} = (int) (${edgeRows});`);
-        lines.push(`${p.type} ${p.name} = new int[__rows_${i}][2];`);
+        lines.push(`${edgeElem}[][] ${p.name} = new ${edgeElem}[__rows_${i}][2];`);
         lines.push(
-          `for (int __r = 0; __r < __rows_${i}; __r++) { ${p.name}[__r][0] = in.nextInt(); ${p.name}[__r][1] = in.nextInt(); }`
+          edgeElem === 'long'
+            ? `for (int __r = 0; __r < __rows_${i}; __r++) { ${p.name}[__r][0] = in.nextLong(); ${p.name}[__r][1] = in.nextLong(); }`
+            : `for (int __r = 0; __r < __rows_${i}; __r++) { ${p.name}[__r][0] = in.nextInt(); ${p.name}[__r][1] = in.nextInt(); }`
         );
         continue;
       }
@@ -969,88 +975,103 @@ function generateReturnPrintLines(sig: JavaSignature): string[] {
   }
 }
 
-const FAST_SCANNER_JAVA = `    static final class FastScanner {
-        private final InputStream stream;
-        private final byte[] buffer = new byte[1 << 16];
-        private int ptr = 0, len = 0;
+const FAST_SCANNER_JAVA = `final class FastScanner {
+    private final InputStream stream;
+    private final byte[] buffer = new byte[1 << 16];
+    private int ptr = 0, len = 0;
 
-        FastScanner(InputStream stream) {
-            this.stream = stream;
-        }
+    FastScanner(InputStream stream) {
+        this.stream = stream;
+    }
 
-        private int readByte() throws IOException {
-            if (ptr >= len) {
-                len = stream.read(buffer);
-                ptr = 0;
-                if (len <= 0) return -1;
-            }
-            return buffer[ptr++];
+    private int readByte() throws IOException {
+        if (ptr >= len) {
+            len = stream.read(buffer);
+            ptr = 0;
+            if (len <= 0) return -1;
         }
+        return buffer[ptr++];
+    }
 
-        boolean hasNext() throws IOException {
-            int c;
-            while ((c = readByte()) <= ' ') {
-                if (c == -1) return false;
-            }
-            ptr--;
-            return true;
+    boolean hasNext() throws IOException {
+        int c;
+        while ((c = readByte()) <= ' ') {
+            if (c == -1) return false;
         }
+        ptr--;
+        return true;
+    }
 
-        String next() throws IOException {
-            int c;
-            while ((c = readByte()) <= ' ') {
-                if (c == -1) return null;
-            }
-            StringBuilder sb = new StringBuilder();
-            while (c > ' ') {
-                sb.append((char) c);
-                c = readByte();
-            }
-            return sb.toString();
+    String next() throws IOException {
+        int c;
+        while ((c = readByte()) <= ' ') {
+            if (c == -1) return null;
         }
+        StringBuilder sb = new StringBuilder();
+        while (c > ' ') {
+            sb.append((char) c);
+            c = readByte();
+        }
+        return sb.toString();
+    }
 
-        String nextLine() throws IOException {
-            int c = readByte();
-            while (c == '\\n' || c == '\\r') c = readByte();
-            if (c == -1) return "";
-            StringBuilder sb = new StringBuilder();
-            while (c != -1 && c != '\\n' && c != '\\r') {
-                sb.append((char) c);
-                c = readByte();
-            }
-            return sb.toString();
+    String nextLine() throws IOException {
+        int c = readByte();
+        while (c == '\\n' || c == '\\r') c = readByte();
+        if (c == -1) return "";
+        StringBuilder sb = new StringBuilder();
+        while (c != -1 && c != '\\n' && c != '\\r') {
+            sb.append((char) c);
+            c = readByte();
         }
+        return sb.toString();
+    }
 
-        int nextInt() throws IOException {
-            return (int) nextLong();
-        }
+    int nextInt() throws IOException {
+        return (int) nextLong();
+    }
 
-        long nextLong() throws IOException {
-            int c;
-            while ((c = readByte()) <= ' ') {
-                if (c == -1) throw new EOFException();
-            }
-            int sign = 1;
-            if (c == '-') {
-                sign = -1;
-                c = readByte();
-            }
-            long val = 0;
-            while (c > ' ') {
-                val = val * 10 + (c - '0');
-                c = readByte();
-            }
-            return val * sign;
+    long nextLong() throws IOException {
+        int c;
+        while ((c = readByte()) <= ' ') {
+            if (c == -1) throw new EOFException();
         }
+        int sign = 1;
+        if (c == '-') {
+            sign = -1;
+            c = readByte();
+        } else if (c == '+') {
+            c = readByte();
+        }
+        long val = 0;
+        while (c > ' ') {
+            val = val * 10 + (c - '0');
+            c = readByte();
+        }
+        return val * sign;
+    }
 
-        double nextDouble() throws IOException {
-            return Double.parseDouble(next());
-        }
-    }`;
+    double nextDouble() throws IOException {
+        return Double.parseDouble(next());
+    }
+
+    int[] nextIntArray(int n) throws IOException {
+        int[] a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = nextInt();
+        return a;
+    }
+
+    long[] nextLongArray(int n) throws IOException {
+        long[] a = new long[n];
+        for (int i = 0; i < n; i++) a[i] = nextLong();
+        return a;
+    }
+}`;
 
 /**
  * Wraps the user's clean `class Solution` code into a complete, standalone,
  * Codeforces-submittable `public class Main` Java file.
+ * FastScanner is emitted at top-level so Solution and any helper classes can access it directly.
  */
 export function buildExecutableJava(solutionCode: string, sig: JavaSignature): string {
   // If user manually wrote `class Main`, preserve it as-is!
@@ -1061,6 +1082,7 @@ export function buildExecutableJava(solutionCode: string, sig: JavaSignature): s
   // Extract any user imports & strip package declarations
   const importSet = new Set<string>([
     'import java.io.*;',
+    'import java.math.*;',
     'import java.util.*;',
   ]);
   if (sig.extraImports) {
@@ -1079,6 +1101,7 @@ export function buildExecutableJava(solutionCode: string, sig: JavaSignature): s
       return '';
     })
     .replace(/\bpublic\s+class\s+Solution\b/g, 'class Solution')
+    .replace(/\bMain\.FastScanner\b/g, 'FastScanner')
     .trim();
 
   // If the user edited without wrapping in class Solution, wrap politely
@@ -1087,8 +1110,13 @@ export function buildExecutableJava(solutionCode: string, sig: JavaSignature): s
   }
 
   const importsBlock = Array.from(importSet).join('\n');
+  const definesOwnFastScanner = /\bclass\s+FastScanner\b/.test(cleanedSolution);
+  const scannerBlock = definesOwnFastScanner ? '' : `\n${FAST_SCANNER_JAVA}\n`;
+  const usesIoSignature =
+    sig.mode === 'io' ||
+    /\bvoid\s+solve\s*\(\s*FastScanner\b/.test(cleanedSolution);
 
-  if (sig.mode === 'io') {
+  if (usesIoSignature) {
     return `${importsBlock}
 
 public class Main {
@@ -1099,10 +1127,8 @@ public class Main {
         sol.solve(in, out);
         System.out.print(out);
     }
-
-${FAST_SCANNER_JAVA}
 }
-
+${scannerBlock}
 ${cleanedSolution}
 `;
   }
@@ -1130,10 +1156,8 @@ public class Main {
 ${mainBody}
         System.out.print(out);
     }
-
-${FAST_SCANNER_JAVA}
 }
-
+${scannerBlock}
 ${cleanedSolution}
 `;
 }

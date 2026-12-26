@@ -26,6 +26,7 @@ interface EditorPaneProps {
   onRetrieveLastCode: () => void;
   onResetCode: () => void;
   onOpenInCodeforces: () => void;
+  onSyncStatusClick?: () => void;
 }
 
 export const EditorPane: React.FC<EditorPaneProps> = ({
@@ -43,6 +44,7 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
   onRetrieveLastCode,
   onResetCode,
   onOpenInCodeforces,
+  onSyncStatusClick,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -157,14 +159,28 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
     settings.lineNumbers,
   ]);
 
-  const savedLabel =
-    syncStatus.state === 'saving'
-      ? 'Saving…'
-      : syncStatus.state === 'saved'
-      ? 'Saved'
-      : syncStatus.state === 'error'
-      ? 'Saved locally'
-      : 'Saved';
+  const savedInfo = useMemo(() => {
+    if (syncStatus.state === 'saving') {
+      return { label: 'Saving…', clickable: false, color: undefined as string | undefined };
+    }
+    if (syncStatus.state === 'permission-needed') {
+      return { label: 'Reconnect PC folder', clickable: true, color: 'var(--amber, #d97706)' };
+    }
+    if (syncStatus.state === 'error') {
+      return { label: 'PC sync failed', clickable: true, color: 'var(--red)' };
+    }
+    if (settings.fsSyncEnabled && syncStatus.state === 'saved' && syncStatus.folderName) {
+      return {
+        label: `Saved · ${syncStatus.folderName}`,
+        clickable: false,
+        color: undefined as string | undefined,
+      };
+    }
+    if (settings.fsSyncEnabled && syncStatus.label === 'No PC folder linked') {
+      return { label: 'Link PC folder', clickable: true, color: 'var(--text-muted)' };
+    }
+    return { label: 'Saved', clickable: false, color: undefined as string | undefined };
+  }, [settings.fsSyncEnabled, syncStatus]);
 
   return (
     <section className="lf-panel" style={{ flex: '1 1 0', minHeight: 160 }}>
@@ -233,7 +249,29 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
       <div className="lf-monaco-wrap" ref={containerRef} />
 
       <div className="lf-editor-footer">
-        <span>{savedLabel}</span>
+        {savedInfo.clickable && onSyncStatusClick ? (
+          <button
+            type="button"
+            onClick={onSyncStatusClick}
+            title={syncStatus.label}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              font: 'inherit',
+              color: savedInfo.color,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: 2,
+            }}
+          >
+            {savedInfo.label}
+          </button>
+        ) : (
+          <span title={syncStatus.label} style={{ color: savedInfo.color }}>
+            {savedInfo.label}
+          </span>
+        )}
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
           Ln {cursorPos.line}, Col {cursorPos.col}
         </span>

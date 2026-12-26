@@ -2,7 +2,7 @@
   'use strict';
 
   const REPO_URL = 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience';
-  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v1.5.0/leetforces-v1.5.0-chrome.zip`;
+  const RELEASE_ZIP_URL = `${REPO_URL}/releases/download/v2.0.0/leetforces-v2.0.0-chrome.zip`;
 
   /* ── Theme Toggle ── */
   const root = document.documentElement;
@@ -236,14 +236,14 @@ idx = 1
     {
       slug: 'quick-start',
       title: 'Quick Start',
-      summary: 'Install LeetForces v1.5.0 in Chrome or Chromium in under two minutes.',
+      summary: 'Install LeetForces v2.0.0 in Chrome or Chromium in under two minutes.',
       html: `
         <h1>Quick Start</h1>
         <p class="doc-lead">Go from a fresh download to a complete LeetCode-style Codeforces experience in under two minutes.</p>
 
-        <h2>Option A — Load the v1.5.0 release</h2>
+        <h2>Option A — Load the v2.0.0 release</h2>
         <ol>
-          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v1.5.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
+          <li>Download <a href="${RELEASE_ZIP_URL}" rel="noopener noreferrer">leetforces-v2.0.0-chrome.zip</a> from GitHub Releases and unzip it.</li>
           <li>Open <code>chrome://extensions</code> in Chrome, Edge, or Brave and turn on <strong>Developer mode</strong>.</li>
           <li>Click <strong>Load unpacked</strong> and select the unzipped folder containing <code>manifest.json</code>.</li>
           <li>Open any page on <code>codeforces.com</code> — Home, Problems, Contests, Gyms, Rankings, Submissions, Calendar, Profile, or any problem IDE.</li>
@@ -392,10 +392,19 @@ python3 companion/leetforces_companion.py</code></pre>
         <p>LeetForces writes clean per-problem files using the File System Access API — or routes writes through the local Python companion when running on <code>127.0.0.1:27123</code>.</p>
 
         <h2>What gets saved</h2>
+        <p>Each problem folder keeps only your active solution file at the top level and stores everything else cleanly in <code>details/</code>:</p>
+        <pre><code>69A_Young_Physicist/
+├── Solution.java          # Active solution file (or Main.java / solution.cpp / .py / .js)
+└── details/
+    ├── Main.java          # Generated wrapper (when in Solution mode)
+    ├── problem.md         # Link, rating, limits, tags, and samples
+    ├── testcases.json
+    ├── history.json
+    ├── meta.json
+    └── notes.md</code></pre>
         <ul>
-          <li>Your latest code in each language as you type (debounced auto-save).</li>
-          <li>Accepted submissions with verdict, compiler, and timestamp metadata.</li>
-          <li>Safe path handling rejects traversal outside your selected folder.</li>
+          <li>Switch between <strong>Browser Folder Picker</strong> and <strong>Local Companion Server</strong> (no Chrome restart reconnect prompt) under <strong>Settings → Runner &amp; PC Sync</strong>.</li>
+          <li>Back up or migrate all extension preferences anytime using <strong>Export / Import Settings JSON</strong> under <strong>Settings → General</strong>.</li>
         </ul>
       `,
     },

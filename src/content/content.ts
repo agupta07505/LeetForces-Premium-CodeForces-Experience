@@ -407,7 +407,7 @@ function initLeetForcesHost() {
         ok: false,
         needsVerification: true,
         error:
-          'Codeforces requested human verification (CAPTCHA / Cloudflare Turnstile) before accepting this submission. Complete verification directly on Codeforces, then click Track Verdict to see the live result here.',
+          'Verification required on Codeforces (CAPTCHA / Turnstile). Complete it on Codeforces, then press Submit or Track Verdict.',
       };
     }
 
@@ -435,7 +435,7 @@ function initLeetForcesHost() {
         ok: false,
         needsVerification: true,
         error:
-          'Codeforces requires Cloudflare Turnstile verification before submitting. Copy your code, complete the verification directly on Codeforces, and click Track Verdict to follow the live result here.',
+          'Verification required on Codeforces (Turnstile). Complete the check on Codeforces, then return here and press Submit.',
       };
     }
 
@@ -570,7 +570,95 @@ function initLeetForcesHost() {
     }
   }
 
+  function removeVerifyBar() {
+    document.getElementById('leetforces-verify-bar')?.remove();
+  }
+
+  function showVerifyBar(hasQuickSubmitForm: boolean) {
+    removeVerifyBar();
+    const isDark = activeTheme === 'amoled';
+    const bar = document.createElement('div');
+    bar.id = 'leetforces-verify-bar';
+    Object.assign(bar.style, {
+      position: 'fixed',
+      top: '12px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      zIndex: '2147483645',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '10px',
+      maxWidth: 'calc(100vw - 24px)',
+      padding: '10px 14px',
+      borderRadius: '10px',
+      border: isDark ? '1px solid #2c2c2e' : '1px solid #e5e7eb',
+      background: isDark ? '#111113' : '#ffffff',
+      color: isDark ? '#f4f4f5' : '#1f2937',
+      boxShadow: '0 10px 30px rgba(15, 23, 42, 0.18)',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif',
+      fontSize: '13px',
+      lineHeight: '1.35',
+    });
+
+    const icon = document.createElement('img');
+    icon.src = chrome.runtime.getURL('icons/icon32.png');
+    icon.alt = '';
+    Object.assign(icon.style, {
+      width: '20px',
+      height: '20px',
+      borderRadius: '5px',
+      flexShrink: '0',
+    });
+
+    const text = document.createElement('span');
+    text.textContent = hasQuickSubmitForm
+      ? 'Code copied. Complete verification in Quick Submit below, then return here to submit (or submit on Codeforces).'
+      : 'Code copied. Quick Submit is unavailable here — open the Submit tab, then return to LeetForces.';
+    text.style.fontWeight = '500';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.textContent = 'Back to LeetForces';
+    Object.assign(backBtn.style, {
+      flexShrink: '0',
+      padding: '6px 12px',
+      borderRadius: '6px',
+      border: 'none',
+      background: '#1a90ff',
+      color: '#ffffff',
+      fontWeight: '600',
+      fontSize: '12.5px',
+      cursor: 'pointer',
+    });
+    backBtn.addEventListener('click', () => {
+      removeVerifyBar();
+      showOverlay();
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'Dismiss bar');
+    Object.assign(closeBtn.style, {
+      flexShrink: '0',
+      width: '24px',
+      height: '24px',
+      borderRadius: '6px',
+      border: 'none',
+      background: 'transparent',
+      color: isDark ? '#a1a1aa' : '#6b7280',
+      fontSize: '18px',
+      lineHeight: '1',
+      cursor: 'pointer',
+    });
+    closeBtn.addEventListener('click', removeVerifyBar);
+
+    bar.append(icon, text, backBtn, closeBtn);
+    document.body.appendChild(bar);
+  }
+
   function showOverlay() {
+    removeVerifyBar();
     const bg = activeTheme === 'amoled' ? '#000000' : '#f0f0f0';
     ensureCloak(bg);
     if (iframe) {
@@ -761,6 +849,7 @@ function initLeetForcesHost() {
           qForm.style.outline = prevOutline;
         }, 4000);
       }
+      showVerifyBar(Boolean(qForm));
       return;
     }
     if (msg.type === 'FETCH_ORACLE_SOURCE') {

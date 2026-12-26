@@ -1,20 +1,29 @@
 /* ==========================================================================
-   LeetForces Global Theme — Clean LeetCode Aesthetic for Auxiliary CF Pages
-   Applies to /blog/*, /enter, /register, /settings/*, /groups, /edu/*,
-   /submit, /hacks, /calendar, /catalog, /help, /gym/<id>, etc.
+   LeetForces Global Theme — Full LeetCode Aesthetic for Native CF Pages
+   Covers /settings/* (social, general, api, etc.), /edu/* (courses, enroll),
+   /group/*, /blog/*, /topic/*, /enter, /register, /submit, /hacks,
+   /problemset/standings, /contests/with/*, /friends, /talks, etc.
+   Never hides or alters auth tokens, hidden inputs, or CAPTCHA/Turnstile widgets.
    ========================================================================== */
 
 html[data-lf-global='1'] {
   --lfg-bg: #f7f8fa;
   --lfg-panel: #ffffff;
   --lfg-elev: #f2f3f5;
+  --lfg-hover: #ebedf0;
   --lfg-border: #e5e7eb;
+  --lfg-border-strong: #d1d5db;
   --lfg-text: #1a1a1a;
   --lfg-sub: #595959;
   --lfg-muted: #8c8c8c;
   --lfg-accent: #1a1a1a;
+  --lfg-accent-fg: #ffffff;
   --lfg-link: #0a84ff;
-  --lfg-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --lfg-green: #2cbb5d;
+  --lfg-green-soft: rgba(44, 187, 93, 0.12);
+  --lfg-red: #dc2626;
+  --lfg-red-soft: rgba(220, 38, 38, 0.08);
+  --lfg-shadow: 0 2px 12px rgba(15, 23, 42, 0.045);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif !important;
   background: var(--lfg-bg) !important;
   color: var(--lfg-text) !important;
@@ -24,12 +33,19 @@ html[data-lf-global='1'][data-lf-theme='amoled'] {
   --lfg-bg: #000000;
   --lfg-panel: #0f0f13;
   --lfg-elev: #18181f;
-  --lfg-border: #22222b;
+  --lfg-hover: #22222c;
+  --lfg-border: #24242e;
+  --lfg-border-strong: #323240;
   --lfg-text: #f5f5f7;
   --lfg-sub: #a1a1aa;
   --lfg-muted: #71717a;
   --lfg-accent: #38bdf8;
+  --lfg-accent-fg: #000000;
   --lfg-link: #60a5fa;
+  --lfg-green: #34d399;
+  --lfg-green-soft: rgba(52, 211, 153, 0.14);
+  --lfg-red: #f87171;
+  --lfg-red-soft: rgba(248, 113, 113, 0.12);
   --lfg-shadow: none;
   color-scheme: dark;
 }
@@ -38,17 +54,319 @@ html[data-lf-global='1'] body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif !important;
   background: var(--lfg-bg) !important;
   color: var(--lfg-text) !important;
-  line-height: 1.5 !important;
+  line-height: 1.55 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 14px !important;
 }
 
+/* ==========================================================================
+   Unified 50px LeetForces Top Navbar (#lf-gnav)
+   ========================================================================== */
+#lf-gnav.lf-gnav {
+  position: sticky;
+  top: 0;
+  z-index: 99990;
+  height: 50px;
+  min-height: 50px;
+  width: 100%;
+  background: var(--lfg-panel);
+  border-bottom: 1px solid var(--lfg-border);
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+#lf-gnav * {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.lf-gnav-inner {
+  max-width: 1280px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.lf-gnav-left,
+.lf-gnav-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lf-gnav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lfg-text) !important;
+  text-decoration: none !important;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.lf-gnav-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  display: block;
+}
+
+.lf-gnav-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 50px;
+}
+
+.lf-gnav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 50px;
+  padding: 0 11px;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--lfg-sub) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+.lf-gnav-link:hover {
+  color: var(--lfg-text) !important;
+  background: transparent !important;
+}
+
+.lf-gnav-link.is-active {
+  color: var(--lfg-text) !important;
+  font-weight: 600 !important;
+}
+
+.lf-gnav-link.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: var(--lfg-text);
+  border-radius: 2px 2px 0 0;
+}
+
+.lf-gnav-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.7;
+  margin-top: 1px;
+}
+
+.lf-gnav-dd-wrap {
+  position: relative;
+}
+
+.lf-gnav-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 224px;
+  background: var(--lfg-panel);
+  border: 1px solid var(--lfg-border);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  z-index: 99999;
+}
+
+.lf-gnav-menu-right {
+  left: auto;
+  right: 0;
+  min-width: 176px;
+}
+
+.lf-gnav-menu[hidden] {
+  display: none !important;
+}
+
+.lf-gnav-menu-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-decoration: none !important;
+  color: var(--lfg-text) !important;
+}
+
+.lf-gnav-menu-row:hover {
+  background: var(--lfg-elev);
+}
+
+.lf-gnav-menu-row strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lfg-text);
+}
+
+.lf-gnav-menu-row small {
+  font-size: 11.5px;
+  color: var(--lfg-muted);
+}
+
+.lf-gnav-menu-link {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lfg-text) !important;
+  text-decoration: none !important;
+}
+
+.lf-gnav-menu-link:hover {
+  background: var(--lfg-elev);
+}
+
+.lf-gnav-jump {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.lf-gnav-jump input[type='text'] {
+  width: 172px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  font-size: 12px !important;
+  outline: none !important;
+  transition: width 0.16s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.lf-gnav-jump input[type='text']:focus {
+  width: 210px !important;
+  background: var(--lfg-panel) !important;
+  border-color: var(--lfg-border-strong) !important;
+}
+
+.lf-gnav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 11px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--lfg-border) !important;
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lf-gnav-btn:hover {
+  background: var(--lfg-elev) !important;
+}
+
+.lf-gnav-btn-primary {
+  background: var(--lfg-accent) !important;
+  color: var(--lfg-accent-fg) !important;
+  border-color: var(--lfg-accent) !important;
+}
+
+.lf-gnav-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px 0 4px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lfg-border) !important;
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lf-gnav-user:hover {
+  background: var(--lfg-elev) !important;
+}
+
+.lf-gnav-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lfg-elev);
+  color: var(--lfg-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* Hide legacy CF header + top menu strip once #lf-gnav is mounted */
+html[data-lf-gnav='1'] #body > #header,
+html[data-lf-gnav='1'] #body > .menu-box,
+html[data-lf-gnav='1'] #body > .roundbox.menu-box {
+  display: none !important;
+}
+
+/* Hide legacy corner ornaments everywhere */
+html[data-lf-global='1'] .lt,
+html[data-lf-global='1'] .rt,
+html[data-lf-global='1'] .lb,
+html[data-lf-global='1'] .rb,
+html[data-lf-global='1'] .ilt,
+html[data-lf-global='1'] .irt {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Page Container & Legacy Header Fallback
+   ========================================================================== */
 html[data-lf-global='1'] #body {
   max-width: 1240px !important;
   margin: 0 auto !important;
-  padding: 0 20px !important;
+  padding: 20px 20px 56px !important;
+  min-width: 0 !important;
 }
 
-/* Header & Main Menu — clean LeetCode bar */
-html[data-lf-global='1'] #header {
+html[data-lf-global='1'] #pageContent {
+  color: var(--lfg-text) !important;
+  min-width: 0 !important;
+}
+
+html[data-lf-global='1'] a {
+  color: var(--lfg-link);
+}
+
+/* Fallback styling if #lf-gnav isn't mounted yet */
+html[data-lf-global='1']:not([data-lf-gnav='1']) #header {
   background: var(--lfg-panel) !important;
   border-bottom: 1px solid var(--lfg-border) !important;
   padding: 12px 18px !important;
@@ -57,8 +375,7 @@ html[data-lf-global='1'] #header {
   height: auto !important;
 }
 
-html[data-lf-global='1'] .menu-box,
-html[data-lf-global='1'] .second-level-menu {
+html[data-lf-global='1']:not([data-lf-gnav='1']) .menu-box {
   background: var(--lfg-panel) !important;
   border: 1px solid var(--lfg-border) !important;
   border-radius: 12px !important;
@@ -66,45 +383,213 @@ html[data-lf-global='1'] .second-level-menu {
   box-shadow: var(--lfg-shadow) !important;
 }
 
-html[data-lf-global='1'] .menu-box .lt,
-html[data-lf-global='1'] .menu-box .rt,
-html[data-lf-global='1'] .menu-box .lb,
-html[data-lf-global='1'] .menu-box .rb,
-html[data-lf-global='1'] .roundbox .lt,
-html[data-lf-global='1'] .roundbox .rt,
-html[data-lf-global='1'] .roundbox .lb,
-html[data-lf-global='1'] .roundbox .rb,
-html[data-lf-global='1'] .datatable .lt,
-html[data-lf-global='1'] .datatable .rt,
-html[data-lf-global='1'] .datatable .lb,
-html[data-lf-global='1'] .datatable .rb {
-  display: none !important;
+/* ==========================================================================
+   Second-Level Menu (LeetCode-style Horizontal Pill/Underline Tabs)
+   Transforms /settings/social, /edu/*, /group/*, /contests/*, /standings tabs
+   ========================================================================== */
+html[data-lf-global='1'] .second-level-menu {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  padding: 6px 10px !important;
+  margin: 0 0 18px 0 !important;
+  box-shadow: var(--lfg-shadow) !important;
+  overflow-x: auto !important;
 }
 
-html[data-lf-global='1'] .main-menu-list li a {
+html[data-lf-global='1'] .second-level-menu-list {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+
+html[data-lf-global='1'] .second-level-menu-list li {
+  float: none !important;
+  display: inline-flex !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  border: none !important;
+}
+
+html[data-lf-global='1'] .second-level-menu-list li a {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 32px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
   font-family: inherit !important;
   font-size: 12.5px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   text-transform: none !important;
   color: var(--lfg-sub) !important;
-  padding: 5px 10px !important;
-  border-radius: 7px !important;
+  text-decoration: none !important;
+  background: transparent !important;
   transition: background 0.12s ease, color 0.12s ease !important;
 }
 
-html[data-lf-global='1'] .main-menu-list li a:hover {
+html[data-lf-global='1'] .second-level-menu-list li a:hover {
   background: var(--lfg-elev) !important;
   color: var(--lfg-text) !important;
-  text-decoration: none !important;
 }
 
-html[data-lf-global='1'] .main-menu-list li.current a {
+html[data-lf-global='1'] .second-level-menu-list li.current a,
+html[data-lf-global='1'] .second-level-menu-list li.current a:hover {
+  background: var(--lfg-accent) !important;
+  color: var(--lfg-accent-fg) !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   Page-Specific Card Framing (Settings, Edu/Enroll, Group, Auth, Submit, Friends)
+   ========================================================================== */
+html[data-lf-global='1'][data-lf-page='settings'] #pageContent,
+html[data-lf-global='1'][data-lf-page='edu'] #pageContent,
+html[data-lf-global='1'][data-lf-page='group'] #pageContent,
+html[data-lf-global='1'][data-lf-page='submit'] #pageContent,
+html[data-lf-global='1'][data-lf-page='friends'] #pageContent {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 14px !important;
+  padding: 24px 28px !important;
+  box-shadow: var(--lfg-shadow) !important;
+  box-sizing: border-box !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] #pageContent h2,
+html[data-lf-global='1'][data-lf-page='settings'] #pageContent h3,
+html[data-lf-global='1'][data-lf-page='edu'] #pageContent h1,
+html[data-lf-global='1'][data-lf-page='edu'] #pageContent h2,
+html[data-lf-global='1'][data-lf-page='group'] #pageContent h2 {
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
   color: var(--lfg-text) !important;
-  border-bottom: 2px solid var(--lfg-accent) !important;
-  border-radius: 0 !important;
+  margin-top: 0 !important;
 }
 
-/* Cards, Blog Topics, Sidebar Boxes */
+html[data-lf-global='1'][data-lf-page='settings'] .second-level-menu,
+html[data-lf-global='1'][data-lf-page='edu'] .second-level-menu,
+html[data-lf-global='1'][data-lf-page='group'] .second-level-menu {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0 12px 0 !important;
+  margin-bottom: 22px !important;
+}
+
+/* Settings & Generic Form Tables (table.table-form) */
+html[data-lf-global='1'] table.table-form {
+  width: 100% !important;
+  max-width: 760px !important;
+  border-collapse: collapse !important;
+  margin: 8px 0 !important;
+}
+
+html[data-lf-global='1'] table.table-form tr > td {
+  padding: 10px 12px !important;
+  vertical-align: middle !important;
+  border: none !important;
+  color: var(--lfg-text) !important;
+  background: transparent !important;
+}
+
+html[data-lf-global='1'] table.table-form td.field-name {
+  width: 210px !important;
+  color: var(--lfg-sub) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-align: right !important;
+  padding-right: 18px !important;
+  white-space: nowrap;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr:not(:last-child) > td {
+  border-bottom: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr.subscription-row > td {
+  border-bottom: none !important;
+  padding-top: 2px !important;
+}
+
+html[data-lf-global='1'] .shiftUp {
+  font-size: 11.5px !important;
+  color: var(--lfg-muted) !important;
+}
+
+html[data-lf-global='1'] .error,
+html[data-lf-global='1'] .for__handle,
+html[data-lf-global='1'] .for__password {
+  color: var(--lfg-red) !important;
+  font-size: 12px !important;
+}
+
+html[data-lf-global='1'] .notice,
+html[data-lf-global='1'] .info,
+html[data-lf-global='1'] .meta {
+  color: var(--lfg-sub) !important;
+}
+
+/* Auth Pages (/enter, /register, /passwordRecovery) */
+html[data-lf-global='1'][data-lf-page='auth'] .enterForm,
+html[data-lf-global='1'][data-lf-page='auth'] .registrationForm,
+html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form#enterForm),
+html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form.registrationForm) {
+  max-width: 480px !important;
+  margin: 28px auto !important;
+  padding: 28px 32px !important;
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--lfg-shadow) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='auth'] table.table-form td.field-name {
+  width: 120px !important;
+  text-align: left !important;
+}
+
+/* Edu Courses & Enroll Pages */
+html[data-lf-global='1'][data-lf-page='edu'] .ttypography {
+  max-width: 78ch !important;
+  font-size: 14.5px !important;
+  line-height: 1.65 !important;
+  color: var(--lfg-text) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='edu'] .roundbox,
+html[data-lf-global='1'][data-lf-page='edu'] .eduCourse,
+html[data-lf-global='1'][data-lf-page='edu'] .edu-lesson,
+html[data-lf-global='1'][data-lf-page='edu'] .edu-step {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  padding: 14px 16px !important;
+  margin-bottom: 12px !important;
+  box-shadow: none !important;
+}
+
+html[data-lf-global='1'][data-lf-page='edu'] form {
+  margin-top: 14px !important;
+}
+
+html[data-lf-global='1'][data-lf-page='edu'] .edu-sidebar,
+html[data-lf-global='1'][data-lf-page='edu'] .sidebar-menu {
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  padding: 10px !important;
+}
+
+/* ==========================================================================
+   Cards, Blog Topics, Comments, Sidebar Boxes
+   ========================================================================== */
 html[data-lf-global='1'] .roundbox,
 html[data-lf-global='1'] .topic,
 html[data-lf-global='1'] .comment-table {
@@ -115,14 +600,20 @@ html[data-lf-global='1'] .comment-table {
   color: var(--lfg-text) !important;
 }
 
+html[data-lf-global='1'] #sidebar .roundbox {
+  margin-bottom: 16px !important;
+  overflow: hidden !important;
+}
+
 html[data-lf-global='1'] .topic {
-  padding: 18px 20px !important;
+  padding: 20px 24px !important;
   margin-bottom: 16px !important;
 }
 
 html[data-lf-global='1'] .topic .title a {
-  font-size: 19px !important;
+  font-size: 20px !important;
   font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
   color: var(--lfg-text) !important;
   text-decoration: none !important;
 }
@@ -133,13 +624,14 @@ html[data-lf-global='1'] .topic .title a:hover {
 
 html[data-lf-global='1'] .topic .content {
   border-left: 3px solid var(--lfg-border) !important;
+  padding-left: 14px !important;
   color: var(--lfg-text) !important;
 }
 
 html[data-lf-global='1'] .topic .bottom-links {
   background: var(--lfg-elev) !important;
   border-radius: 8px !important;
-  padding: 6px 10px !important;
+  padding: 6px 12px !important;
   border: none !important;
 }
 
@@ -148,10 +640,36 @@ html[data-lf-global='1'] .caption.titled {
   border-bottom: 1px solid var(--lfg-border) !important;
   color: var(--lfg-text) !important;
   font-weight: 700 !important;
-  padding: 10px 12px 8px !important;
+  font-size: 13.5px !important;
+  padding: 11px 14px 9px !important;
 }
 
-/* Tables */
+html[data-lf-global='1'] .personal-sidebar {
+  padding: 12px 14px !important;
+}
+
+html[data-lf-global='1'] .sidebar-menu ul li {
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding: 6px 4px !important;
+}
+
+html[data-lf-global='1'] .sidebar-menu ul li:last-child {
+  border-bottom: none !important;
+}
+
+html[data-lf-global='1'] .tag-box {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-sub) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 999px !important;
+  padding: 2px 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+/* ==========================================================================
+   Tables (.datatable, .rtable, .standings) & Pagination
+   ========================================================================== */
 html[data-lf-global='1'] .datatable {
   background: var(--lfg-panel) !important;
   border: 1px solid var(--lfg-border) !important;
@@ -160,7 +678,17 @@ html[data-lf-global='1'] .datatable {
   box-shadow: var(--lfg-shadow) !important;
 }
 
-html[data-lf-global='1'] .datatable table th {
+html[data-lf-global='1'] .datatable > div:first-child {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding: 10px 14px !important;
+  font-weight: 700 !important;
+}
+
+html[data-lf-global='1'] .datatable table th,
+html[data-lf-global='1'] table.rtable th,
+html[data-lf-global='1'] table.standings th {
   background: var(--lfg-elev) !important;
   color: var(--lfg-sub) !important;
   font-weight: 600 !important;
@@ -170,7 +698,9 @@ html[data-lf-global='1'] .datatable table th {
   padding: 10px 12px !important;
 }
 
-html[data-lf-global='1'] .datatable table td {
+html[data-lf-global='1'] .datatable table td,
+html[data-lf-global='1'] table.rtable td,
+html[data-lf-global='1'] table.standings td {
   background: var(--lfg-panel) !important;
   color: var(--lfg-text) !important;
   border: none !important;
@@ -178,72 +708,119 @@ html[data-lf-global='1'] .datatable table td {
   padding: 9px 12px !important;
 }
 
-html[data-lf-global='1'] .datatable table tr.dark td {
+html[data-lf-global='1'] .datatable table tr.dark td,
+html[data-lf-global='1'] table.rtable tr.dark td,
+html[data-lf-global='1'] table.standings tr.dark td {
   background: var(--lfg-bg) !important;
 }
 
-/* Inputs, Selects & Buttons */
-html[data-lf-global='1'] input[type='text'],
-html[data-lf-global='1'] input[type='password'],
-html[data-lf-global='1'] input[type='email'],
-html[data-lf-global='1'] input[type='search'],
-html[data-lf-global='1'] textarea,
-html[data-lf-global='1'] select {
+html[data-lf-global='1'] .datatable table tr:hover td,
+html[data-lf-global='1'] table.rtable tr:hover td,
+html[data-lf-global='1'] table.standings tr:hover td {
+  background: var(--lfg-elev) !important;
+}
+
+html[data-lf-global='1'] .pagination ul li a,
+html[data-lf-global='1'] .pagination ul li span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--lfg-border) !important;
   background: var(--lfg-panel) !important;
   color: var(--lfg-text) !important;
-  border: 1px solid var(--lfg-border) !important;
+  text-decoration: none !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+html[data-lf-global='1'] .pagination ul li span.active,
+html[data-lf-global='1'] .pagination ul li.active a {
+  background: var(--lfg-accent) !important;
+  color: var(--lfg-accent-fg) !important;
+  border-color: var(--lfg-accent) !important;
+}
+
+/* ==========================================================================
+   Inputs, Selects, Checkboxes & Buttons (scoped inside #body)
+   ========================================================================== */
+html[data-lf-global='1'] #body input[type='text'],
+html[data-lf-global='1'] #body input[type='password'],
+html[data-lf-global='1'] #body input[type='email'],
+html[data-lf-global='1'] #body input[type='search'],
+html[data-lf-global='1'] #body input[type='url'],
+html[data-lf-global='1'] #body input[type='number'],
+html[data-lf-global='1'] #body textarea,
+html[data-lf-global='1'] #body select {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border: 1px solid var(--lfg-border-strong) !important;
   border-radius: 8px !important;
-  padding: 6px 10px !important;
+  padding: 7px 11px !important;
+  min-height: 34px !important;
   font-family: inherit !important;
+  font-size: 13.5px !important;
   outline: none !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
-html[data-lf-global='1'] input[type='text']:focus,
-html[data-lf-global='1'] input[type='password']:focus,
-html[data-lf-global='1'] textarea:focus,
-html[data-lf-global='1'] select:focus {
+html[data-lf-global='1'] #body input[type='text']:focus,
+html[data-lf-global='1'] #body input[type='password']:focus,
+html[data-lf-global='1'] #body input[type='email']:focus,
+html[data-lf-global='1'] #body input[type='url']:focus,
+html[data-lf-global='1'] #body textarea:focus,
+html[data-lf-global='1'] #body select:focus {
   border-color: var(--lfg-link) !important;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.14) !important;
 }
 
-html[data-lf-global='1'] input[type='submit'],
-html[data-lf-global='1'] input[type='button'],
-html[data-lf-global='1'] button:not([class*='leetforces']) {
+html[data-lf-global='1'] #body input[type='submit'],
+html[data-lf-global='1'] #body input[type='button'],
+html[data-lf-global='1'] #body a.btn,
+html[data-lf-global='1'] #body button {
   border-radius: 8px !important;
   font-family: inherit !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
-  padding: 6px 14px !important;
-  border: 1px solid var(--lfg-border) !important;
+  padding: 8px 16px !important;
+  border: 1px solid var(--lfg-border-strong) !important;
   background: var(--lfg-elev) !important;
   color: var(--lfg-text) !important;
   cursor: pointer !important;
+  text-decoration: none !important;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease !important;
 }
 
-html[data-lf-global='1'] input[type='submit'] {
-  background: #1a1a1a !important;
-  color: #ffffff !important;
-  border-color: #1a1a1a !important;
+html[data-lf-global='1'] #body input[type='submit'],
+html[data-lf-global='1'] #body input.submit,
+html[data-lf-global='1'] #body button.submit {
+  background: var(--lfg-accent) !important;
+  color: var(--lfg-accent-fg) !important;
+  border-color: var(--lfg-accent) !important;
 }
 
-html[data-lf-global='1'][data-lf-theme='amoled'] input[type='submit'] {
-  background: #38bdf8 !important;
-  color: #000000 !important;
-  border-color: #38bdf8 !important;
+html[data-lf-global='1'] #body input[type='submit']:hover,
+html[data-lf-global='1'] #body input.submit:hover,
+html[data-lf-global='1'] #body button.submit:hover {
+  opacity: 0.9 !important;
 }
 
-/* Auth box (/enter & /register) */
-html[data-lf-global='1'] .enterForm,
-html[data-lf-global='1'] .registrationForm {
-  border-radius: 14px !important;
-  padding: 20px !important;
-}
-
-/* Code / Pre blocks inside blog editorials */
+/* Code / Pre blocks inside blog editorials & help docs */
 html[data-lf-global='1'] .ttypography pre,
 html[data-lf-global='1'] .ttypography code {
   background: var(--lfg-elev) !important;
   color: var(--lfg-text) !important;
   border-radius: 6px !important;
-  border-color: var(--lfg-border) !important;
+  border: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'] .ttypography pre {
+  padding: 12px 14px !important;
+  overflow-x: auto !important;
 }
 
 html[data-lf-global='1'] .ttypography a {
@@ -254,18 +831,11 @@ html[data-lf-global='1'] #footer {
   border-top: 1px solid var(--lfg-border) !important;
   color: var(--lfg-muted) !important;
   background: transparent !important;
-  margin-top: 32px !important;
-  padding: 18px 0 !important;
+  margin-top: 40px !important;
+  padding: 20px 0 !important;
+  font-size: 12.5px !important;
 }
 
-html[data-lf-global='1'][data-lf-theme='amoled'] #header img[alt='Codeforces'] {
-  filter: brightness(0.92) contrast(1.05);
-}
-
-html[data-lf-global='1'][data-lf-theme='amoled'] .lang-chooser,
-html[data-lf-global='1'][data-lf-theme='amoled'] .lang-chooser a,
-html[data-lf-global='1'][data-lf-theme='amoled'] .info,
-html[data-lf-global='1'][data-lf-theme='amoled'] .meta,
-html[data-lf-global='1'][data-lf-theme='amoled'] .notice {
+html[data-lf-global='1'][data-lf-theme='amoled'] #footer a {
   color: var(--lfg-sub) !important;
 }

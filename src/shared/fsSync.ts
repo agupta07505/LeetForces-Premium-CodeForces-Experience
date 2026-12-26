@@ -1,6 +1,7 @@
 import type { ProblemData, ProblemState, SyncStatus, UserSettings } from './types';
 import { getProblemFolderName } from './problemParser';
 import { buildExecutableJava } from './javaAdapter';
+import { buildExecutableForLang } from './solutionAdapter';
 import { loadDirectoryHandle, loadRecentProblems } from './storage';
 
 type PermissionMode = 'read' | 'readwrite';
@@ -18,8 +19,12 @@ async function ensurePermission(
   const current = await handle.queryPermission({ mode: 'readwrite' });
   if (current === 'granted') return true;
   if (!request || !handle.requestPermission) return false;
-  const next = await handle.requestPermission({ mode: 'readwrite' });
-  return next === 'granted';
+  try {
+    const next = await handle.requestPermission({ mode: 'readwrite' });
+    return next === 'granted';
+  } catch {
+    return false;
+  }
 }
 
 async function writeFileToDir(
@@ -33,27 +38,152 @@ async function writeFileToDir(
   await writable.close();
 }
 
+async function writeNestedFileToDir(
+  rootDir: FileSystemDirectoryHandle,
+  relPath: string,
+  content: string
+): Promise<void> {
+  const parts = relPath.split('/').filter((p) => p && p !== '.');
+  const fileName = parts.pop();
+  if (!fileName) return;
+  let current = rootDir;
+  for (const part of parts) {
+    current = await current.getDirectoryHandle(part, { create: true });
+  }
+  await writeFileToDir(current, fileName, content);
+}
+
+function buildProblemMarkdown(state: ProblemState, problem?: ProblemData | null): string {
+  const cleanTitle = state.title.replace(/^[A-Z0-9]+\.\s*/i, '');
+  const lines = [
+    `# ${state.contestId}${state.index}. ${cleanTitle}`,
+    '',
+    `- **Link:** ${state.url}`,
+    state.rating != null ? `- **Rating:** ${state.rating}` : null,
+    problem?.timeLimitText ? `- **Time Limit:** ${problem.timeLimitText}` : null,
+    problem?.memoryLimitText ? `- **Memory Limit:** ${problem.memoryLimitText}` : null,
+    problem?.tags && problem.tags.length > 0
+      ? `- **Tags:** ${problem.tags.join(', ')}`
+      : null,
+    state.lastVerdict ? `- **Last Verdict:** ${state.lastVerdict}` : null,
+    `- **Active Language:** ${state.lang}`,
+    `- **Updated:** ${new Date(state.updatedAt).toISOString()}`,
+  ].filter((l): l is string => l !== null);
+
+  if (problem?.samples && problem.samples.length > 0) {
+    lines.push('', '## Sample Testcases');
+    problem.samples.forEach((s, i) => {
+      lines.push(
+        '',
+        `### Sample ${i + 1}`,
+        '',
+        '**Input**',
+        '```text',
+        s.input,
+        '```',
+        '',
+        '**Output**',
+        '```text',
+        s.expectedOutput,
+        '```'
+      );
+    });
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+export function getActiveSolutionFileName(state: ProblemState): string {
+  if (state.lang === 'java') {
+    return state.javaMode === 'leetcode' ? 'Solution.java' : 'Main.java';
+  }
+  if (state.lang === 'cpp') return 'solution.cpp';
+  if (state.lang === 'python') return 'solution.py';
+  return 'solution.js';
+}
+
 export function buildProblemFilesMap(
   state: ProblemState,
   problem?: ProblemData | null
 ): Record<string, string> {
   const files: Record<string, string> = {};
 
-  // Java files: keep both clean Solution.java and CF-submittable Main.java!
-  files['Solution.java'] = state.javaSolutionCode;
-  if (state.javaMode === 'leetcode' && state.javaSignature) {
-    files['Main.java'] = buildExecutableJava(state.javaSolutionCode, state.javaSignature);
+  const javaSolCode = state.javaSolutionCode;
+  const javaMainCode =
+    state.javaMode === 'leetcode' && state.javaSignature
+      ? buildExecutableJava(state.javaSolutionCode, state.javaSignature)
+      : state.javaClassicCode;
+
+  const cppMode = state.cppMode ?? 'leetcode';
+  const cppActiveCode =
+    cppMode === 'leetcode'
+      ? (state.cppSolutionCode ?? state.code.cpp)
+      : (state.cppClassicCode ?? state.code.cpp);
+  const cppWrappedCode =
+    cppMode === 'leetcode' && state.javaSignature
+      ? buildExecutableForLang(cppActiveCode, state.javaSignature, 'cpp')
+      : null;
+
+  const pyMode = state.pythonMode ?? 'leetcode';
+  const pyActiveCode =
+    pyMode === 'leetcode'
+      ? (state.pythonSolutionCode ?? state.code.python)
+      : (state.pythonClassicCode ?? state.code.python);
+  const pyWrappedCode =
+    pyMode === 'leetcode' && state.javaSignature
+      ? buildExecutableForLang(pyActiveCode, state.javaSignature, 'python')
+      : null;
+
+  const jsCode = state.code.javascript;
+
+  // Put ONLY the active solution file directly inside <ProblemFolder>/
+  // and keep all other files (wrappers, other drafts, testcases, history, metadata, notes) in details/
+  const activeFile = getActiveSolutionFileName(state);
+  const place = (name: string, content: string) => {
+    if (name === activeFile) {
+      files[name] = content;
+    } else {
+      files[`details/${name}`] = content;
+    }
+  };
+
+  if (state.lang === 'java') {
+    if (state.javaMode === 'leetcode') {
+      place('Solution.java', javaSolCode);
+      files['details/Main.java'] = javaMainCode;
+    } else {
+      place('Main.java', state.javaClassicCode);
+      files['details/Solution.java'] = javaSolCode;
+    }
+    files['details/solution.cpp'] = cppActiveCode;
+    files['details/solution.py'] = pyActiveCode;
+    files['details/solution.js'] = jsCode;
+  } else if (state.lang === 'cpp') {
+    place('solution.cpp', cppActiveCode);
+    if (cppWrappedCode) files['details/main.cpp'] = cppWrappedCode;
+    files['details/Solution.java'] = javaSolCode;
+    files['details/Main.java'] = javaMainCode;
+    files['details/solution.py'] = pyActiveCode;
+    files['details/solution.js'] = jsCode;
+  } else if (state.lang === 'python') {
+    place('solution.py', pyActiveCode);
+    if (pyWrappedCode) files['details/main.py'] = pyWrappedCode;
+    files['details/Solution.java'] = javaSolCode;
+    files['details/Main.java'] = javaMainCode;
+    files['details/solution.cpp'] = cppActiveCode;
+    files['details/solution.js'] = jsCode;
   } else {
-    files['Main.java'] = state.javaClassicCode;
+    place('solution.js', jsCode);
+    files['details/Solution.java'] = javaSolCode;
+    files['details/Main.java'] = javaMainCode;
+    files['details/solution.cpp'] = cppActiveCode;
+    files['details/solution.py'] = pyActiveCode;
   }
 
-  files['solution.cpp'] = state.code.cpp;
-  files['solution.py'] = state.code.python;
-  files['solution.js'] = state.code.javascript;
-
-  files['testcases.json'] = JSON.stringify(state.testcases, null, 2);
-  files['history.json'] = JSON.stringify(state.history.slice(0, 50), null, 2);
-  files['meta.json'] = JSON.stringify(
+  files['details/problem.md'] = buildProblemMarkdown(state, problem);
+  files['details/testcases.json'] = JSON.stringify(state.testcases, null, 2);
+  files['details/history.json'] = JSON.stringify(state.history.slice(0, 50), null, 2);
+  files['details/meta.json'] = JSON.stringify(
     {
       problemKey: state.problemKey,
       contestId: state.contestId,
@@ -66,7 +196,10 @@ export function buildProblemFilesMap(
       memoryLimitMb: problem?.memoryLimitMb ?? null,
       lastVerdict: state.lastVerdict,
       activeLang: state.lang,
+      activeSolutionFile: activeFile,
       javaMode: state.javaMode,
+      cppMode,
+      pythonMode: pyMode,
       javaSignature: state.javaSignature,
       timer: state.timer,
       updatedAt: new Date(state.updatedAt).toISOString(),
@@ -76,7 +209,7 @@ export function buildProblemFilesMap(
   );
 
   if (state.notes.trim()) {
-    files['notes.md'] = state.notes;
+    files['details/notes.md'] = state.notes;
   }
 
   return files;
@@ -112,7 +245,8 @@ export async function getInitialSyncStatus(settings: UserSettings): Promise<Sync
 export async function syncProblemToPC(
   state: ProblemState,
   problem: ProblemData | null,
-  settings: UserSettings
+  settings: UserSettings,
+  requestPermission = false
 ): Promise<SyncStatus> {
   if (!settings.fsSyncEnabled) {
     return { state: 'idle', label: 'Browser storage only' };
@@ -170,7 +304,7 @@ export async function syncProblemToPC(
     return { state: 'idle', label: 'No PC folder linked' };
   }
 
-  const hasPerm = await ensurePermission(rootHandle, false);
+  const hasPerm = await ensurePermission(rootHandle, requestPermission);
   if (!hasPerm) {
     return {
       state: 'permission-needed',
@@ -181,8 +315,8 @@ export async function syncProblemToPC(
 
   try {
     const problemDir = await rootHandle.getDirectoryHandle(folderName, { create: true });
-    for (const [name, content] of Object.entries(files)) {
-      await writeFileToDir(problemDir, name, content);
+    for (const [relPath, content] of Object.entries(files)) {
+      await writeNestedFileToDir(problemDir, relPath, content);
     }
     await writeFileToDir(rootHandle, 'index.json', indexJson);
     return {

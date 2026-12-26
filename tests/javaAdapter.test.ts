@@ -216,4 +216,65 @@ function makeProblem(partial: Partial<ProblemData>): ProblemData {
   assert.equal(inferJavaSignature(pDoubleArr).returnType, 'double[]');
 }
 
+// 8. 69A Young Physicist regression: FastScanner MUST be top-level (accessible from class Solution!)
+{
+  const p69 = makeProblem({
+    contestId: '69',
+    index: 'A',
+    title: 'A. Young Physicist',
+    samples: [
+      { id: 's1', name: 'S1', input: '3\n4 1 7\n-2 4 -1\n1 -5 -3', expectedOutput: 'NO', isSample: true },
+      { id: 's2', name: 'S2', input: '3\n3 -1 7\n-5 2 -4\n2 -1 -3', expectedOutput: 'YES', isSample: true },
+    ],
+  });
+  const sig = inferJavaSignature(p69);
+  assert.equal(sig.mode, 'io');
+  const userCode = `class Solution {
+    public void solve(FastScanner in, StringBuilder out) throws Exception {
+        int n = in.nextInt();
+        int X = 0, Y = 0, Z = 0;
+        while (n-- > 0) {
+            X += in.nextInt();
+            Y += in.nextInt();
+            Z += in.nextInt();
+        }
+        out.append(X == 0 && Y == 0 && Z == 0 ? "YES" : "NO");
+    }
+}`;
+  const full = buildExecutableJava(userCode, sig);
+  // Top-level FastScanner (not static nested inside Main!)
+  assert.match(full, /^final class FastScanner \{/m);
+  assert.ok(!/static final class FastScanner/.test(full));
+  assert.match(full, /import java\.math\.\*;/);
+
+  // Even if sig.mode was 'method', writing solve(FastScanner in, StringBuilder out) auto-dispatches io!
+  const forcedMethodSig = { ...sig, mode: 'method' as const, params: [{ name: 'n', type: 'int' as const }] };
+  const full2 = buildExecutableJava(userCode.replace('FastScanner', 'Main.FastScanner'), forcedMethodSig);
+  assert.match(full2, /sol\.solve\(in, out\);/);
+  assert.ok(!full2.includes('Main.FastScanner'));
+}
+
+// 9. long[][] edge list uses long[][] instead of hardcoded int[][]
+{
+  const sigLongEdges = {
+    methodName: 'solve',
+    returnType: 'long' as const,
+    params: [
+      { name: 'n', type: 'int' as const, readMode: 'scalar' as const },
+      { name: 'm', type: 'int' as const, readMode: 'scalar' as const },
+      { name: 'edges', type: 'long[][]' as const, readMode: 'edge-list-by-prev-two' as const, lenParam: 'm' },
+    ],
+    hasTestCases: false,
+    booleanTrue: 'YES',
+    booleanFalse: 'NO',
+    arraySeparator: ' ' as const,
+    printArrayLength: false,
+    mode: 'method' as const,
+    inferredReason: 'test',
+  };
+  const full = buildExecutableJava(generateSolutionTemplate(sigLongEdges), sigLongEdges);
+  assert.match(full, /long\[\]\[\] edges = new long\[__rows_2\]\[2\];/);
+  assert.match(full, /in\.nextLong\(\)/);
+}
+
 console.log('ALL javaAdapter tests passed!');

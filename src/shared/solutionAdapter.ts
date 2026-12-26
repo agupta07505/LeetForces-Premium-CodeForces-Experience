@@ -251,8 +251,9 @@ function generateCppReadLines(params: JavaParamSpec[]): string[] {
     ) {
       if (mode === 'edge-list-by-prev-two') {
         const edgeRows = p.lenParam || intVars[1] || intVars[0] || null;
+        const edgeElem = p.type === 'long[][]' ? 'long long' : 'int';
         lines.push(edgeRows ? `int __rows_${i} = (int)(${edgeRows});` : `int __rows_${i}; cin >> __rows_${i};`);
-        lines.push(`vector<vector<int>> ${p.name}(__rows_${i}, vector<int>(2));`);
+        lines.push(`vector<vector<${edgeElem}>> ${p.name}(__rows_${i}, vector<${edgeElem}>(2));`);
         lines.push(
           `for (int __r = 0; __r < __rows_${i}; ++__r) cin >> ${p.name}[__r][0] >> ${p.name}[__r][1];`
         );
@@ -340,8 +341,8 @@ function generateCppPrintLines(sig: JavaSignature): string[] {
 }
 
 export function buildExecutableCpp(solutionCode: string, sig: JavaSignature): string {
-  // Preserve full custom programs untouched
-  if (/\bint\s+main\s*\(/.test(solutionCode)) {
+  // Preserve full custom programs untouched (including `signed main()` with `#define int long long`)
+  if (/\b(?:int|signed|auto)\s+main\s*\(/.test(solutionCode)) {
     return solutionCode;
   }
 
@@ -362,8 +363,9 @@ export function buildExecutableCpp(solutionCode: string, sig: JavaSignature): st
   }
 
   const includesBlock = ['#include <bits/stdc++.h>', ...Array.from(extraIncludes)].join('\n');
+  const usesIo = sig.mode === 'io' || /\bvoid\s+solve\s*\(\s*\)/.test(cleaned);
 
-  if (sig.mode === 'io') {
+  if (usesIo) {
     return `${includesBlock}
 using namespace std;
 
@@ -590,7 +592,14 @@ export function buildExecutablePython(solutionCode: string, sig: JavaSignature):
     return solutionCode;
   }
 
-  let cleaned = solutionCode.trim();
+  const futureImports: string[] = [];
+  let cleaned = solutionCode
+    .replace(/^\s*from\s+__future__\s+import\s+.+$/gm, (line) => {
+      futureImports.push(line.trim());
+      return '';
+    })
+    .trim();
+
   if (!/\bclass\s+Solution\b/.test(cleaned)) {
     const indented = cleaned
       .split('\n')
@@ -599,13 +608,16 @@ export function buildExecutablePython(solutionCode: string, sig: JavaSignature):
     cleaned = `class Solution:\n${indented}`;
   }
 
-  const header = `import sys\nfrom typing import List, Optional, Tuple, Dict, Set\n\n`;
+  const futureBlock = futureImports.length > 0 ? `${futureImports.join('\n')}\n` : '';
+  const header = `${futureBlock}import sys\nfrom typing import Any, Dict, List, Optional, Set, Tuple\n\n`;
+  const usesIo = sig.mode === 'io' || /\bdef\s+solve\s*\(\s*self\s*,\s*data\b/.test(cleaned);
 
-  if (sig.mode === 'io') {
+  if (usesIo) {
     return `${header}${cleaned}
 
 
 def __main() -> None:
+    sys.setrecursionlimit(300000)
     __data = sys.stdin.read().split()
     Solution().solve(__data)
 
@@ -640,6 +652,7 @@ if __name__ == "__main__":
 
 
 def __main() -> None:
+    sys.setrecursionlimit(300000)
 ${inputSetup}
     __sol = Solution()
     __out: List[str] = []

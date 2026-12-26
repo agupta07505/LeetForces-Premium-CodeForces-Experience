@@ -200,37 +200,37 @@ export function parsePortalRoute(pathname: string): PortalRoute | null {
   if (subMatch) {
     return { kind: 'submissions', scope: 'user', handle: decodeURIComponent(subMatch[1]) };
   }
-  const cgStatus = path.match(/^\/(contest|gym)\/(\d+)\/status(?:\/page\/\d+)?$/);
+  const cgStatus = path.match(/^\/(contests?|gym)\/(\d+)\/status(?:\/page\/\d+)?$/);
   if (cgStatus) {
     return {
       kind: 'submissions',
       scope: 'contest',
-      siteType: cgStatus[1] as 'contest' | 'gym',
+      siteType: cgStatus[1] === 'gym' ? 'gym' : 'contest',
       contestId: Number(cgStatus[2]),
     };
   }
-  const cgMy = path.match(/^\/(contest|gym)\/(\d+)\/my$/);
+  const cgMy = path.match(/^\/(contests?|gym)\/(\d+)\/my$/);
   if (cgMy) {
     return {
       kind: 'submissions',
       scope: 'contest-my',
-      siteType: cgMy[1] as 'contest' | 'gym',
+      siteType: cgMy[1] === 'gym' ? 'gym' : 'contest',
       contestId: Number(cgMy[2]),
     };
   }
-  const cgStandings = path.match(/^\/(contest|gym)\/(\d+)\/standings(?:\/page\/\d+)?$/);
+  const cgStandings = path.match(/^\/(contests?|gym)\/(\d+)\/standings(?:\/page\/\d+)?$/);
   if (cgStandings) {
     return {
       kind: 'standings',
-      siteType: cgStandings[1] as 'contest' | 'gym',
+      siteType: cgStandings[1] === 'gym' ? 'gym' : 'contest',
       contestId: Number(cgStandings[2]),
     };
   }
-  const cgDash = path.match(/^\/(contest|gym)\/(\d+)$/);
+  const cgDash = path.match(/^\/(contests?|gym)\/(\d+)$/);
   if (cgDash) {
     return {
       kind: 'contest',
-      siteType: cgDash[1] as 'contest' | 'gym',
+      siteType: cgDash[1] === 'gym' ? 'gym' : 'contest',
       contestId: Number(cgDash[2]),
     };
   }
