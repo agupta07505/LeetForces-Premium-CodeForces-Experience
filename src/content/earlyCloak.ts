@@ -30,9 +30,9 @@
     path === '/problemset/status' ||
     /^\/problemset\/status\/page\/\d+$/.test(path) ||
     /^\/submissions\/[^/]+(?:\/page\/\d+)?$/.test(path) ||
-    /^\/(?:contest|gym)\/\d+$/.test(path) ||
-    /^\/(?:contest|gym)\/\d+\/(?:standings|status)(?:\/page\/\d+)?$/.test(path) ||
-    /^\/(?:contest|gym)\/\d+\/my$/.test(path) ||
+    /^\/(?:contests?|gym)\/\d+$/.test(path) ||
+    /^\/(?:contests?|gym)\/\d+\/(?:standings|status)(?:\/page\/\d+)?$/.test(path) ||
+    /^\/(?:contests?|gym)\/\d+\/my$/.test(path) ||
     /^\/problemset\/problem\//.test(path) ||
     /^\/contest\/[^/]+\/problem\//.test(path) ||
     /^\/gym\/[^/]+\/problem\//.test(path) ||
