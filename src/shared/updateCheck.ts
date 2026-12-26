@@ -18,9 +18,9 @@ const CHECK_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export function getCurrentVersion(): string {
   try {
-    return chrome.runtime.getManifest().version || '1.5.0';
+    return chrome.runtime.getManifest().version || '2.0.0';
   } catch {
-    return '1.5.0';
+    return '2.0.0';
   }
 }
 
