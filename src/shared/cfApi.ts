@@ -216,15 +216,20 @@ export async function fetchLatestSubmissionForProblem(
   index: string,
   siteType: ProblemSiteType,
   previousMaxId: number | null,
-  submittedAfterSec: number
+  submittedAfterSec: number,
+  knownSubmissionId?: number | null
 ): Promise<CfApiSubmission | null> {
   const encoded = encodeURIComponent(handle.trim());
   const url =
     siteType === 'contest' || siteType === 'gym'
-      ? `https://codeforces.com/api/contest.status?contestId=${contestId}&handle=${encoded}&from=1&count=10`
-      : `https://codeforces.com/api/user.status?handle=${encoded}&from=1&count=15`;
+      ? `https://codeforces.com/api/contest.status?contestId=${contestId}&handle=${encoded}&from=1&count=20`
+      : `https://codeforces.com/api/user.status?handle=${encoded}&from=1&count=25`;
 
   const list = await fetchCfApi<CfApiSubmission[]>(url);
+  if (knownSubmissionId != null) {
+    const exact = list.find((s) => s.id === knownSubmissionId);
+    if (exact) return exact;
+  }
   const idxUpper = index.toUpperCase();
   const matches = list.filter(
     (s) =>

@@ -198,6 +198,18 @@ export const App: React.FC = () => {
   const stateRef = useRef<ProblemState | null>(null);
   const problemRef = useRef<ProblemData | null>(null);
   const settingsRef = useRef<UserSettings>(DEFAULT_SETTINGS);
+  const ghPushedSetRef = useRef<Set<string>>(new Set());
+  const lastSyncWarnRef = useRef<string>('');
+  const startVerdictPollingRef = useRef<
+    | ((
+        localId: string,
+        handle: string,
+        previousMaxId: number | null,
+        submittedAtSec: number,
+        options?: { knownSubmissionId?: number | null; startInBackground?: boolean }
+      ) => void)
+    | null
+  >(null);
 
   stateRef.current = state;
   problemRef.current = problem;
@@ -268,10 +280,100 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const reportSyncWarning = useCallback(
+    (status: SyncStatus) => {
+      if (status.state === 'saved' || status.state === 'idle') {
+        lastSyncWarnRef.current = '';
+        return;
+      }
+      if (status.state === 'permission-needed' || status.state === 'error') {
+        const key = `${status.state}:${status.label}`;
+        if (lastSyncWarnRef.current === key) return;
+        lastSyncWarnRef.current = key;
+        const msg =
+          status.state === 'permission-needed'
+            ? `PC sync paused — click "Reconnect folder" below the editor to re-enable saving to "${status.folderName || 'your folder'}".`
+            : `PC sync failed: ${status.label}`;
+        pushToast(msg, status.state === 'error' ? 'err' : 'warn');
+      }
+    },
+    [pushToast]
+  );
+
+  const triggerGitHubPushOnce = useCallback(
+    async (
+      p: ProblemData,
+      stSnapshot: ProblemState,
+      submission: SubmissionRecord,
+      elapsedSec: number
+    ) => {
+      const cfg = settingsRef.current;
+      if (!cfg.githubEnabled || !cfg.githubToken.trim()) return;
+
+      const GH_PUSHED_KEY = 'lf_gh_pushed_v1';
+      const primaryKey =
+        submission.cfSubmissionId != null ? `cf:${submission.cfSubmissionId}` : submission.id;
+      const altKey = submission.id;
+
+      if (ghPushedSetRef.current.has(primaryKey) || ghPushedSetRef.current.has(altKey)) {
+        return;
+      }
+
+      let storedList: string[] = [];
+      try {
+        const raw = await chrome.storage.local.get(GH_PUSHED_KEY);
+        if (Array.isArray(raw[GH_PUSHED_KEY])) {
+          storedList = raw[GH_PUSHED_KEY] as string[];
+        }
+      } catch {
+        // ignore storage read errors
+      }
+      if (storedList.includes(primaryKey) || storedList.includes(altKey)) {
+        ghPushedSetRef.current.add(primaryKey);
+        return;
+      }
+
+      ghPushedSetRef.current.add(primaryKey);
+      const ghRes = await pushSubmissionToGitHub({
+        problem: p,
+        state: stSnapshot,
+        submission,
+        elapsedSec,
+        settings: cfg,
+      });
+
+      if (ghRes.ok) {
+        const nextList = Array.from(
+          new Set([primaryKey, ...(altKey !== primaryKey ? [altKey] : []), ...storedList])
+        ).slice(0, 250);
+        ghPushedSetRef.current.add(altKey);
+        try {
+          await chrome.storage.local.set({ [GH_PUSHED_KEY]: nextList });
+        } catch {
+          // ignore storage write errors
+        }
+        pushToast(`Saved to GitHub (${cfg.githubRepo || 'LeetForces'})`, 'ok');
+      } else if (ghRes.error?.startsWith('Skipped')) {
+        ghPushedSetRef.current.delete(primaryKey);
+      } else {
+        ghPushedSetRef.current.delete(primaryKey);
+        pushToast(`GitHub sync failed: ${ghRes.error}`, 'err');
+      }
+    },
+    [pushToast]
+  );
+
   // Hydrate problem state whenever ProblemData arrives
   const hydrateProblem = useCallback(
     async (pdata: ProblemData) => {
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      lastSyncWarnRef.current = '';
+
       setProblem(pdata);
+      problemRef.current = pdata;
       void saveProblemDataCache(pdata);
 
       const loadedSettings = await loadSettings();
@@ -317,11 +419,46 @@ export const App: React.FC = () => {
         await saveProblemState(existing);
       }
 
+      stateRef.current = existing;
       setState(existing);
       if (existing.testcases.length > 0) {
         setSelectedCaseId((prev) =>
           existing!.testcases.some((t) => t.id === prev) ? prev : existing!.testcases[0].id
         );
+      }
+
+      // Sync problem folder to PC immediately on open so files are always present
+      if (loadedSettings.fsSyncEnabled) {
+        void syncProblemToPC(existing, pdata, loadedSettings, false).then((status) => {
+          if (problemRef.current?.key !== pdata.key) return;
+          setSyncStatus(status);
+          reportSyncWarning(status);
+        });
+      }
+
+      // Resume background verdict polling if a recent submission is still queued/testing
+      const pendingSub = existing.history.find(
+        (h) =>
+          (h.verdict === 'QUEUE' || h.verdict === 'TESTING') &&
+          Date.now() - h.submittedAt < 15 * 60 * 1000
+      );
+      const handle = loadedSettings.cfHandle || pdata.userHandle;
+      if (pendingSub && handle) {
+        setSubmitBanner({
+          status: 'pending',
+          message: 'Tracking pending Codeforces submission in background…',
+          directUrl: pendingSub.directUrl,
+        });
+        window.setTimeout(() => {
+          if (problemRef.current?.key !== pdata.key) return;
+          startVerdictPollingRef.current?.(
+            pendingSub.id,
+            handle,
+            null,
+            Math.floor(pendingSub.submittedAt / 1000) - 30,
+            { knownSubmissionId: pendingSub.cfSubmissionId, startInBackground: true }
+          );
+        }, 250);
       }
 
       // If rating wasn't visible on page (e.g., hidden or live contest), fetch from CF API fallback
@@ -346,7 +483,7 @@ export const App: React.FC = () => {
         });
       }
     },
-    []
+    [reportSyncWarning]
   );
 
   // Host <-> Workspace communication (embedded mode) or cache hydration (standalone tab)
@@ -424,23 +561,38 @@ export const App: React.FC = () => {
 
   // Real-time debounced auto-save to browser storage AND PC folder
   const persistNow = useCallback(
-    async (nextState: ProblemState, showToast = false) => {
+    async (nextState: ProblemState, showToast = false, requestPermission = false) => {
       await saveProblemState(nextState);
       if (settingsRef.current.fsSyncEnabled) {
         setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
-        const status = await syncProblemToPC(nextState, problemRef.current, settingsRef.current);
+        const status = await syncProblemToPC(
+          nextState,
+          problemRef.current,
+          settingsRef.current,
+          requestPermission
+        );
         setSyncStatus(status);
         if (showToast) {
-          pushToast(
-            status.state === 'saved' ? `Saved to ${status.folderName}` : `Saved locally (${status.label})`,
-            status.state === 'error' ? 'err' : 'ok'
-          );
+          if (status.state === 'saved') {
+            lastSyncWarnRef.current = '';
+            pushToast(`Saved to ${status.folderName}`, 'ok');
+          } else if (status.state === 'error') {
+            lastSyncWarnRef.current = `${status.state}:${status.label}`;
+            pushToast(`Saved in browser — PC sync failed: ${status.label}`, 'err');
+          } else if (status.state === 'permission-needed') {
+            lastSyncWarnRef.current = `${status.state}:${status.label}`;
+            pushToast(`Saved in browser — reconnect "${status.folderName || 'folder'}" for PC sync`, 'warn');
+          } else {
+            pushToast(`Saved locally (${status.label})`, 'info');
+          }
+        } else {
+          reportSyncWarning(status);
         }
       } else if (showToast) {
         pushToast('Saved locally', 'ok');
       }
     },
-    [pushToast]
+    [pushToast, reportSyncWarning]
   );
 
   const mutateState = useCallback(
@@ -897,58 +1049,163 @@ export const App: React.FC = () => {
         p.key,
         30
       );
-      mutateState((prev) => {
-        const localById = new Map<number, SubmissionRecord>();
-        for (const h of prev.history) {
-          if (h.cfSubmissionId != null) localById.set(h.cfSubmissionId, h);
+
+      // Detect locally submitted QUEUE/TESTING entries that have now finished judging
+      const localById = new Map<number, SubmissionRecord>();
+      for (const h of st.history) {
+        if (h.cfSubmissionId != null) localById.set(h.cfSubmissionId, h);
+      }
+      const unlinkedPending = st.history.filter(
+        (h) => h.cfSubmissionId == null && (h.verdict === 'QUEUE' || h.verdict === 'TESTING')
+      );
+      const consumedPendingIds = new Set<string>();
+      const matchedPendingByCfId = new Map<number, SubmissionRecord>();
+      const finalizedToPush: SubmissionRecord[] = [];
+
+      const mergedCf = fetched.map((f) => {
+        const isFinal = f.verdict !== 'QUEUE' && f.verdict !== 'TESTING';
+        let existing = f.cfSubmissionId != null ? localById.get(f.cfSubmissionId) : undefined;
+        if (!existing && f.cfSubmissionId != null) {
+          const candidate = unlinkedPending.find(
+            (h) =>
+              !consumedPendingIds.has(h.id) &&
+              h.lang === f.lang &&
+              f.submittedAt >= h.submittedAt - 30_000 &&
+              f.submittedAt <= h.submittedAt + 300_000
+          );
+          if (candidate) {
+            consumedPendingIds.add(candidate.id);
+            existing = candidate;
+            matchedPendingByCfId.set(f.cfSubmissionId, candidate);
+          }
         }
-        const mergedCf = fetched.map((f) => {
-          const existing = f.cfSubmissionId != null ? localById.get(f.cfSubmissionId) : undefined;
-          return existing
-            ? {
-                ...f,
-                code: existing.code || f.code,
-                submittedCode: existing.submittedCode || f.submittedCode,
-                javaMode: existing.javaMode,
-              }
-            : f;
+        const merged = existing
+          ? {
+              ...f,
+              id: existing.id,
+              code: existing.code || f.code,
+              submittedCode: existing.submittedCode || f.submittedCode,
+              javaMode: existing.javaMode,
+              compilerId: existing.compilerId || f.compilerId,
+            }
+          : f;
+        if (
+          existing &&
+          (existing.verdict === 'QUEUE' || existing.verdict === 'TESTING') &&
+          isFinal
+        ) {
+          finalizedToPush.push(merged);
+        }
+        return merged;
+      });
+
+      const resolvedAC = finalizedToPush.some((s) => s.verdict === 'AC');
+      const cfIds = new Set(mergedCf.map((x) => x.cfSubmissionId).filter((x) => x != null));
+      const elapsedNow =
+        st.timer.elapsedSec +
+        (st.timer.running && st.timer.startedAt
+          ? Math.floor((Date.now() - st.timer.startedAt) / 1000)
+          : 0);
+      const nextTimer =
+        resolvedAC && settingsRef.current.autoPauseTimerOnAC && st.timer.running
+          ? { ...st.timer, running: false, elapsedSec: elapsedNow, startedAt: null }
+          : st.timer;
+
+      mutateState((prev) => {
+        const remainingLocal = prev.history.filter((h) => {
+          if (h.cfSubmissionId != null && cfIds.has(h.cfSubmissionId)) return false;
+          if (consumedPendingIds.has(h.id)) return false;
+          return true;
         });
-        const cfIds = new Set(mergedCf.map((x) => x.cfSubmissionId).filter((x) => x != null));
-        const remainingLocal = prev.history.filter(
-          (h) => h.cfSubmissionId == null || !cfIds.has(h.cfSubmissionId)
-        );
         const combined = [...remainingLocal, ...mergedCf].sort(
           (a, b) => b.submittedAt - a.submittedAt
         );
         const hasAC = combined.some((s) => s.verdict === 'AC');
         return {
           ...prev,
+          timer:
+            resolvedAC && settingsRef.current.autoPauseTimerOnAC && prev.timer.running
+              ? {
+                  ...prev.timer,
+                  running: false,
+                  elapsedSec:
+                    prev.timer.elapsedSec +
+                    (prev.timer.startedAt
+                      ? Math.floor((Date.now() - prev.timer.startedAt) / 1000)
+                      : 0),
+                  startedAt: null,
+                }
+              : prev.timer,
           history: combined.slice(0, 60),
           lastVerdict: hasAC ? 'AC' : combined[0]?.verdict ?? prev.lastVerdict,
         };
       }, true);
+
       pushToast(`Synced ${fetched.length} submission(s) from Codeforces`, 'ok');
+
+      if (finalizedToPush.length > 0) {
+        if (pollTimerRef.current) {
+          window.clearTimeout(pollTimerRef.current);
+          pollTimerRef.current = null;
+        }
+        setIsSubmitting(false);
+        const latest = finalizedToPush[0];
+        const bannerStatus =
+          latest.verdict === 'AC'
+            ? 'ac'
+            : latest.verdict === 'TLE' || latest.verdict === 'MLE'
+            ? 'tle'
+            : 'wa';
+        setSubmitBanner({
+          status: bannerStatus,
+          message: `${formatVerdictLabel(latest.verdict, latest.passedTestCount)}${
+            latest.timeMs != null ? ` · ${formatTime(latest.timeMs)}` : ''
+          }${latest.memoryKb != null ? ` · ${formatMemory(latest.memoryKb)}` : ''}`,
+          directUrl: latest.directUrl,
+        });
+
+        const stateSnapshot: ProblemState = {
+          ...st,
+          timer: nextTimer,
+          lastVerdict: resolvedAC ? 'AC' : st.lastVerdict === 'AC' ? 'AC' : latest.verdict,
+        };
+        for (const sub of finalizedToPush) {
+          const orig = sub.cfSubmissionId != null ? matchedPendingByCfId.get(sub.cfSubmissionId) : undefined;
+          const subForGh: SubmissionRecord = {
+            ...sub,
+            code: sub.code || orig?.code || '',
+            submittedCode: sub.submittedCode || orig?.submittedCode || '',
+          };
+          void triggerGitHubPushOnce(p, stateSnapshot, subForGh, elapsedNow);
+        }
+      }
     } catch (err) {
       pushToast(err instanceof Error ? err.message : 'Failed to sync submissions', 'err');
     } finally {
       setIsRefreshingHistory(false);
     }
-  }, [mutateState, pushToast]);
+  }, [mutateState, pushToast, triggerGitHubPushOnce]);
 
-  // Same-page Submission polling
+  // Same-page Submission polling (active 90s, then unlocks UI and keeps watching in background up to ~8 min)
   const startVerdictPolling = useCallback(
     (
       localId: string,
       handle: string,
       previousMaxId: number | null,
-      submittedAtSec: number
+      submittedAtSec: number,
+      options?: { knownSubmissionId?: number | null; startInBackground?: boolean }
     ) => {
-      let attempts = 0;
-      const maxAttempts = 45;
+      const expectedProblemKey = problemRef.current?.key;
+      if (!expectedProblemKey) return;
+
+      const FAST_MAX_ATTEMPTS = 45; // 45 * 2s = 90s active foreground
+      const TOTAL_MAX_ATTEMPTS = 125; // + 80 * 5s = ~6m40s gentle background (~8 min total)
+      let inBackground = Boolean(options?.startInBackground);
+      let attempts = inBackground ? FAST_MAX_ATTEMPTS : 0;
 
       const poll = async () => {
         const p = problemRef.current;
-        if (!p) return;
+        if (!p || p.key !== expectedProblemKey) return;
         attempts++;
         try {
           const sub = await fetchLatestSubmissionForProblem(
@@ -957,7 +1214,8 @@ export const App: React.FC = () => {
             p.index,
             p.siteType,
             previousMaxId,
-            submittedAtSec
+            submittedAtSec,
+            options?.knownSubmissionId
           );
           if (sub) {
             const mapped = toSubmissionRecord(sub, p.key, p.siteType, p.contestId, p.index);
@@ -1014,52 +1272,63 @@ export const App: React.FC = () => {
                 ? 'tle'
                 : 'wa';
 
+            const verdictLabel = formatVerdictLabel(mapped.verdict, mapped.passedTestCount);
             setSubmitBanner({
               status: bannerStatus,
-              message: `${formatVerdictLabel(mapped.verdict, mapped.passedTestCount)}${
+              message: `${verdictLabel}${
                 mapped.timeMs != null && !isTesting ? ` · ${formatTime(mapped.timeMs)}` : ''
-              }${mapped.memoryKb != null && !isTesting ? ` · ${formatMemory(mapped.memoryKb)}` : ''}`,
+              }${mapped.memoryKb != null && !isTesting ? ` · ${formatMemory(mapped.memoryKb)}` : ''}${
+                isTesting && inBackground ? ' (watching in background…)' : ''
+              }`,
               directUrl: mapped.directUrl,
             });
 
             if (!isTesting) {
+              pollTimerRef.current = null;
               setIsSubmitting(false);
-              // Automatically save submitted code to GitHub if enabled
-              if (settingsRef.current.githubEnabled && settingsRef.current.githubToken.trim()) {
-                const stNow = stateRef.current;
-                const localEntry = stNow?.history.find((h) => h.id === localId);
-                if (stNow) {
-                  const subForGh: SubmissionRecord = {
-                    ...mapped,
-                    id: localId,
-                    code: localEntry?.code ?? activeCodeSnapshot(stNow),
-                    submittedCode: localEntry?.submittedCode ?? getSubmittableCode(),
-                    javaMode: localEntry?.javaMode ?? (stNow.lang === 'java' ? stNow.javaMode : undefined),
-                    compilerId: localEntry?.compilerId ?? '',
-                  };
-                  const elapsed =
-                    stNow.timer.elapsedSec +
-                    (stNow.timer.running && stNow.timer.startedAt
-                      ? Math.floor((Date.now() - stNow.timer.startedAt) / 1000)
-                      : 0);
-                  void pushSubmissionToGitHub({
-                    problem: p,
-                    state: stNow,
-                    submission: subForGh,
-                    elapsedSec: elapsed,
-                    settings: settingsRef.current,
-                  }).then((ghRes) => {
-                    if (ghRes.ok) {
-                      pushToast(`Saved to GitHub (${settingsRef.current.githubRepo || 'LeetForces'})`, 'ok');
-                    } else if (!ghRes.error?.startsWith('Skipped')) {
-                      pushToast(`GitHub sync failed: ${ghRes.error}`, 'err');
-                    }
-                  });
-                }
+              if (inBackground) {
+                pushToast(
+                  `Submission judged: ${verdictLabel}`,
+                  mapped.verdict === 'AC' ? 'ok' : 'info'
+                );
+              }
+              const stNow = stateRef.current;
+              if (stNow) {
+                const localEntry = stNow.history.find((h) => h.id === localId);
+                const elapsed =
+                  stNow.timer.elapsedSec +
+                  (stNow.timer.running && stNow.timer.startedAt
+                    ? Math.floor((Date.now() - stNow.timer.startedAt) / 1000)
+                    : 0);
+                const timerSnapshot =
+                  mapped.verdict === 'AC' &&
+                  settingsRef.current.autoPauseTimerOnAC &&
+                  stNow.timer.running
+                    ? { ...stNow.timer, running: false, elapsedSec: elapsed, startedAt: null }
+                    : stNow.timer;
+                const stateSnapshot: ProblemState = {
+                  ...stNow,
+                  timer: timerSnapshot,
+                  lastVerdict:
+                    mapped.verdict === 'AC'
+                      ? 'AC'
+                      : stNow.lastVerdict === 'AC'
+                      ? 'AC'
+                      : mapped.verdict,
+                };
+                const subForGh: SubmissionRecord = {
+                  ...mapped,
+                  id: localId,
+                  code: localEntry?.code ?? activeCodeSnapshot(stNow),
+                  submittedCode: localEntry?.submittedCode ?? getSubmittableCode(),
+                  javaMode: localEntry?.javaMode ?? (stNow.lang === 'java' ? stNow.javaMode : undefined),
+                  compilerId: localEntry?.compilerId ?? '',
+                };
+                void triggerGitHubPushOnce(p, stateSnapshot, subForGh, elapsed);
               }
               return;
             }
-          } else {
+          } else if (!inBackground) {
             setSubmitBanner((prev) => ({
               status: 'pending',
               message: `Submitted! Waiting for Codeforces judge (${attempts * 2}s)…`,
@@ -1067,25 +1336,38 @@ export const App: React.FC = () => {
             }));
           }
         } catch {
-          // keep polling briefly despite transient network errors
+          // keep polling despite transient network errors
         }
 
-        if (attempts < maxAttempts) {
-          pollTimerRef.current = window.setTimeout(poll, 2000);
+        if (!inBackground && attempts >= FAST_MAX_ATTEMPTS) {
+          inBackground = true;
+          setIsSubmitting(false);
+          setSubmitBanner((prev) => ({
+            status: 'pending',
+            message: 'Still judging on Codeforces — tracking verdict & GitHub sync in background…',
+            directUrl: prev?.directUrl,
+          }));
+        }
+
+        if (attempts < TOTAL_MAX_ATTEMPTS) {
+          pollTimerRef.current = window.setTimeout(poll, inBackground ? 5000 : 2000);
         } else {
+          pollTimerRef.current = null;
           setIsSubmitting(false);
           setSubmitBanner((prev) => ({
             status: 'warn',
-            message: 'Submission sent, but live verdict polling timed out. Click Sync in Submissions.',
+            message: 'Still judging on Codeforces — click Sync in Submissions once finished to update & push to GitHub.',
             directUrl: prev?.directUrl,
           }));
         }
       };
 
-      pollTimerRef.current = window.setTimeout(poll, 1600);
+      pollTimerRef.current = window.setTimeout(poll, inBackground ? 1200 : 1600);
     },
-    [mutateState]
+    [getSubmittableCode, mutateState, pushToast, triggerGitHubPushOnce]
   );
+
+  startVerdictPollingRef.current = startVerdictPolling;
 
   // Submit directly from the same page!
   const handleSubmit = useCallback(async () => {
@@ -1274,19 +1556,7 @@ export const App: React.FC = () => {
           directUrl: result.statusUrl ?? null,
           source: 'local',
         };
-        void pushSubmissionToGitHub({
-          problem: p,
-          state: st,
-          submission: subForGh,
-          elapsedSec: st.timer.elapsedSec,
-          settings: settingsRef.current,
-        }).then((ghRes) => {
-          if (ghRes.ok) {
-            pushToast(`Saved to GitHub (${settingsRef.current.githubRepo || 'LeetForces'})`, 'ok');
-          } else if (!ghRes.error?.startsWith('Skipped')) {
-            pushToast(`GitHub sync failed: ${ghRes.error}`, 'err');
-          }
-        });
+        void triggerGitHubPushOnce(p, st, subForGh, st.timer.elapsedSec);
       }
       return;
     }
@@ -1306,6 +1576,7 @@ export const App: React.FC = () => {
     persistNow,
     pushToast,
     startVerdictPolling,
+    triggerGitHubPushOnce,
   ]);
 
   // Timer actions
@@ -1355,7 +1626,7 @@ export const App: React.FC = () => {
       }
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (stateRef.current) void persistNow(stateRef.current, true);
+        if (stateRef.current) void persistNow(stateRef.current, true, true);
         return;
       }
       if (mod && e.key.toLowerCase() === 'b') {
@@ -1809,6 +2080,19 @@ export const App: React.FC = () => {
             onRetrieveLastCode={handleRetrieveLastCode}
             onResetCode={handleResetCode}
             onOpenInCodeforces={handleOpenInCodeforces}
+            onSyncStatusClick={() => {
+              if (
+                settingsRef.current.fsSyncMode === 'browser-fs' &&
+                (syncStatus.state === 'permission-needed' ||
+                  syncStatus.label === 'No PC folder linked')
+              ) {
+                chrome.runtime.sendMessage({ type: 'OPEN_FOLDER_PICKER' }).catch(() => {});
+              } else {
+                chrome.runtime
+                  .sendMessage({ type: 'OPEN_SETTINGS_PAGE', section: 'sync' })
+                  .catch(() => {});
+              }
+            }}
           />
 
           {!settings.hideConsolePane && (

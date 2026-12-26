@@ -216,10 +216,26 @@ export const SettingsApp: React.FC = () => {
         const next = { ...DEFAULT_SETTINGS, ...(changes.lf_settings_v1.newValue as UserSettings) };
         setSettings(next);
         document.documentElement.setAttribute('data-theme', next.theme);
+        void getInitialSyncStatus(next).then(setSyncStatus);
       }
     };
+    const channel = new BroadcastChannel('leetforces-fs');
+    const refreshSync = () => {
+      void loadSettings().then(async (s) => {
+        setSyncStatus(await getInitialSyncStatus(s));
+      });
+    };
+    channel.onmessage = refreshSync;
+    const runtimeListener = (msg: { type?: string }) => {
+      if (msg?.type === 'FS_HANDLE_UPDATED') refreshSync();
+    };
     chrome.storage.onChanged.addListener(listener);
-    return () => chrome.storage.onChanged.removeListener(listener);
+    chrome.runtime.onMessage.addListener(runtimeListener);
+    return () => {
+      channel.close();
+      chrome.storage.onChanged.removeListener(listener);
+      chrome.runtime.onMessage.removeListener(runtimeListener);
+    };
   }, []);
 
   const update = useCallback(async (patch: Partial<UserSettings>) => {
@@ -817,8 +833,9 @@ export const SettingsApp: React.FC = () => {
               <div className="lf-setting-card">
                 <h4>PC Folder Real-Time Storage</h4>
                 <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  Saves solutions, testcases, history, metadata, and notes in real time. Current status:{' '}
-                  <strong>{syncStatus.label}</strong>
+                  Saves the active solution file in the problem folder and keeps wrappers, drafts,{' '}
+                  <code>problem.md</code>, testcases, history, metadata, and notes inside{' '}
+                  <code>details/</code>. Current status: <strong>{syncStatus.label}</strong>
                 </div>
                 <label className="lf-toggle-row">
                   <span>Enable real-time PC folder sync</span>
@@ -828,11 +845,37 @@ export const SettingsApp: React.FC = () => {
                     onChange={(e) => void update({ fsSyncEnabled: e.target.checked })}
                   />
                 </label>
+                <div className="lf-field">
+                  <label>PC Sync Mode</label>
+                  <select
+                    className="lf-select"
+                    style={{ height: 32 }}
+                    value={settings.fsSyncMode}
+                    onChange={(e) =>
+                      void update({
+                        fsSyncMode: e.target.value as 'browser-fs' | 'companion-fs',
+                      })
+                    }
+                  >
+                    <option value="browser-fs">Browser Folder Picker (no server needed)</option>
+                    <option value="companion-fs">
+                      Local Companion Server (no reconnect after restart)
+                    </option>
+                  </select>
+                </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <button type="button" className="lf-btn lf-btn-primary" onClick={handlePickFolder}>
-                    <FolderOpen size={13} />
-                    <span>{syncStatus.folderName ? 'Change / Reconnect Folder' : 'Choose PC Folder'}</span>
-                  </button>
+                  {settings.fsSyncMode === 'browser-fs' && (
+                    <button type="button" className="lf-btn lf-btn-primary" onClick={handlePickFolder}>
+                      <FolderOpen size={13} />
+                      <span>
+                        {syncStatus.state === 'permission-needed'
+                          ? `Reconnect "${syncStatus.folderName}"`
+                          : syncStatus.folderName && syncStatus.folderName !== 'companion'
+                          ? 'Change / Reconnect Folder'
+                          : 'Choose PC Folder'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="lf-btn"

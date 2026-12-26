@@ -492,6 +492,7 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
                 for name, content in files.items():
                     file_path = safe_resolve_inside(target_dir, str(name))
+                    file_path.parent.mkdir(parents=True, exist_ok=True)
                     file_path.write_text(str(content), encoding="utf-8")
 
                 if index_json is not None:
