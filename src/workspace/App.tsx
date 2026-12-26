@@ -1870,6 +1870,7 @@ export const App: React.FC = () => {
     const code = submitBanner?.submittedCode ?? getSubmittableCode();
     try {
       await navigator.clipboard.writeText(code);
+      pushToast('Code copied — complete verification on Codeforces', 'info');
     } catch {
       // ignore
     }
@@ -1879,7 +1880,7 @@ export const App: React.FC = () => {
         '*'
       );
     }
-  }, [getSubmittableCode, isEmbedded, nonce, submitBanner?.submittedCode]);
+  }, [getSubmittableCode, isEmbedded, nonce, pushToast, submitBanner?.submittedCode]);
 
   if (!settingsLoaded || !problem || !state) {
     return (
@@ -1945,12 +1946,15 @@ export const App: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600 }}>
             {submitBanner.status === 'pending' && <Loader2 size={14} className="lf-spin" />}
             {submitBanner.status === 'ac' && <CheckCircle2 size={15} style={{ color: 'var(--green)' }} />}
+            {(submitBanner.status === 'warn' || submitBanner.status === 'tle' || submitBanner.status === 'mle') && (
+              <AlertTriangle size={15} style={{ color: 'var(--amber, #d97706)' }} />
+            )}
             {(submitBanner.status === 'wa' || submitBanner.status === 'error' || submitBanner.status === 'ce') && (
               <XCircle size={15} style={{ color: 'var(--red)' }} />
             )}
             <span>{submitBanner.message}</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {submitBanner.needsLogin && (
               <a
                 className="lf-btn lf-btn-sm"
@@ -1967,9 +1971,9 @@ export const App: React.FC = () => {
                 {isEmbedded && submitBanner.needsVerification && (
                   <button
                     type="button"
-                    className="lf-btn lf-btn-sm"
+                    className="lf-btn lf-btn-sm lf-btn-primary"
                     onClick={() => void handleRevealNativeQuickSubmit()}
-                    title="Copy code and scroll to Codeforces' native Quick Submit form on this same page"
+                    title="Copy code, scroll to Codeforces' Quick Submit box on this page, and show a Back to LeetForces bar"
                   >
                     <span>Verify on Page</span>
                   </button>
@@ -1985,9 +1989,9 @@ export const App: React.FC = () => {
                 {submitBanner.needsVerification && (
                   <button
                     type="button"
-                    className="lf-btn lf-btn-sm lf-btn-primary"
+                    className="lf-btn lf-btn-sm"
                     onClick={() => void handleTrackLatestVerdict()}
-                    title="Poll Codeforces API for your latest submitted verdict"
+                    title="Poll Codeforces API for your latest submitted verdict and push to GitHub"
                   >
                     <span>Track Verdict</span>
                   </button>
