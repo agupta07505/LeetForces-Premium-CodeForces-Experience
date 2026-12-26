@@ -193,6 +193,8 @@ export const App: React.FC = () => {
   const mainRef = useRef<HTMLDivElement | null>(null);
   const rightColRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const pcSyncTimerRef = useRef<number | null>(null);
+  const dirtyPcSyncRef = useRef(false);
   const pollTimerRef = useRef<number | null>(null);
   const submitResolversRef = useRef<Map<string, (res: CfSubmitResult) => void>>(new Map());
   const stateRef = useRef<ProblemState | null>(null);
@@ -370,6 +372,11 @@ export const App: React.FC = () => {
         window.clearTimeout(pollTimerRef.current);
         pollTimerRef.current = null;
       }
+      if (pcSyncTimerRef.current) {
+        window.clearTimeout(pcSyncTimerRef.current);
+        pcSyncTimerRef.current = null;
+      }
+      dirtyPcSyncRef.current = false;
       lastSyncWarnRef.current = '';
 
       setProblem(pdata);
@@ -427,14 +434,7 @@ export const App: React.FC = () => {
         );
       }
 
-      // Sync problem folder to PC immediately on open so files are always present
-      if (loadedSettings.fsSyncEnabled) {
-        void syncProblemToPC(existing, pdata, loadedSettings, false).then((status) => {
-          if (problemRef.current?.key !== pdata.key) return;
-          setSyncStatus(status);
-          reportSyncWarning(status);
-        });
-      }
+      // Do NOT write to PC folder on open (wait until 30s after an actual edit or Ctrl+S).
 
       // Resume background verdict polling if a recent submission is still queued/testing
       const pendingSub = existing.history.find(
@@ -483,7 +483,7 @@ export const App: React.FC = () => {
         });
       }
     },
-    [reportSyncWarning]
+    []
   );
 
   // Host <-> Workspace communication (embedded mode) or cache hydration (standalone tab)
@@ -542,6 +542,8 @@ export const App: React.FC = () => {
         );
         setSyncStatus(nextStatus);
         if (nextStatus.state === 'saved') {
+          lastSyncWarnRef.current = '';
+          dirtyPcSyncRef.current = false;
           pushToast(`Linked & saved to ${nextStatus.folderName}`, 'ok');
         }
       }
@@ -559,59 +561,100 @@ export const App: React.FC = () => {
     };
   }, [pushToast]);
 
-  // Real-time debounced auto-save to browser storage AND PC folder
-  const persistNow = useCallback(
+  // Flush local PC folder sync (only called 30s after an edit or explicitly on Ctrl+S)
+  const flushPcSyncNow = useCallback(
     async (nextState: ProblemState, showToast = false, requestPermission = false) => {
-      await saveProblemState(nextState);
-      if (settingsRef.current.fsSyncEnabled) {
-        setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
-        const status = await syncProblemToPC(
-          nextState,
-          problemRef.current,
-          settingsRef.current,
-          requestPermission
-        );
-        setSyncStatus(status);
-        if (showToast) {
-          if (status.state === 'saved') {
-            lastSyncWarnRef.current = '';
-            pushToast(`Saved to ${status.folderName}`, 'ok');
-          } else if (status.state === 'error') {
-            lastSyncWarnRef.current = `${status.state}:${status.label}`;
-            pushToast(`Saved in browser — PC sync failed: ${status.label}`, 'err');
-          } else if (status.state === 'permission-needed') {
-            lastSyncWarnRef.current = `${status.state}:${status.label}`;
-            pushToast(`Saved in browser — reconnect "${status.folderName || 'folder'}" for PC sync`, 'warn');
-          } else {
-            pushToast(`Saved locally (${status.label})`, 'info');
-          }
+      if (pcSyncTimerRef.current) {
+        window.clearTimeout(pcSyncTimerRef.current);
+        pcSyncTimerRef.current = null;
+      }
+      dirtyPcSyncRef.current = false;
+
+      if (!settingsRef.current.fsSyncEnabled) {
+        if (showToast) pushToast('Saved locally', 'ok');
+        return;
+      }
+
+      setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
+      const status = await syncProblemToPC(
+        nextState,
+        problemRef.current,
+        settingsRef.current,
+        requestPermission
+      );
+      setSyncStatus(status);
+
+      if (showToast) {
+        if (status.state === 'saved') {
+          lastSyncWarnRef.current = '';
+          pushToast(`Saved to ${status.folderName}`, 'ok');
+        } else if (status.state === 'error') {
+          lastSyncWarnRef.current = `${status.state}:${status.label}`;
+          pushToast(`Saved in browser — PC sync failed: ${status.label}`, 'err');
+        } else if (status.state === 'permission-needed') {
+          lastSyncWarnRef.current = `${status.state}:${status.label}`;
+          pushToast(`Saved in browser — reconnect "${status.folderName || 'folder'}" for PC sync`, 'warn');
         } else {
-          reportSyncWarning(status);
+          pushToast(`Saved locally (${status.label})`, 'info');
         }
-      } else if (showToast) {
-        pushToast('Saved locally', 'ok');
+      } else {
+        reportSyncWarning(status);
       }
     },
     [pushToast, reportSyncWarning]
   );
 
+  // Schedule PC folder sync for 30s after the most recent edit
+  const schedulePcSync = useCallback(() => {
+    dirtyPcSyncRef.current = true;
+    if (!settingsRef.current.fsSyncEnabled) return;
+    if (pcSyncTimerRef.current) window.clearTimeout(pcSyncTimerRef.current);
+    pcSyncTimerRef.current = window.setTimeout(() => {
+      pcSyncTimerRef.current = null;
+      if (dirtyPcSyncRef.current && stateRef.current && settingsRef.current.fsSyncEnabled) {
+        void flushPcSyncNow(stateRef.current, false, false);
+      }
+    }, 30_000);
+  }, [flushPcSyncNow]);
+
+  // Fast browser storage save; PC folder sync runs only when syncToPc=true (Ctrl+S) or 30s after edits
+  const persistNow = useCallback(
+    async (
+      nextState: ProblemState,
+      showToast = false,
+      requestPermission = false,
+      syncToPc = false
+    ) => {
+      await saveProblemState(nextState);
+      if (syncToPc) {
+        await flushPcSyncNow(nextState, showToast, requestPermission);
+      } else if (showToast) {
+        pushToast('Saved locally', 'ok');
+      }
+    },
+    [flushPcSyncNow, pushToast]
+  );
+
   const mutateState = useCallback(
-    (updater: (prev: ProblemState) => ProblemState, immediate = false) => {
+    (updater: (prev: ProblemState) => ProblemState, immediate = false, markDirtyForPc = false) => {
       setState((prev) => {
         if (!prev) return prev;
         const next = { ...updater(prev), updatedAt: Date.now() };
         if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
         if (immediate) {
-          void persistNow(next, false);
+          void persistNow(next, false, false, false);
         } else {
           saveTimerRef.current = window.setTimeout(() => {
-            void persistNow(next, false);
+            void persistNow(next, false, false, false);
           }, 550);
+        }
+        if (markDirtyForPc) {
+          schedulePcSync();
         }
         return next;
       });
     },
-    [persistNow]
+    [persistNow, schedulePcSync]
   );
 
   // Timer tick every second while running
@@ -624,6 +667,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (pcSyncTimerRef.current) window.clearTimeout(pcSyncTimerRef.current);
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     };
   }, []);
@@ -663,14 +707,14 @@ export const App: React.FC = () => {
       mutateState((prev) => ({
         ...prev,
         ...patchLangCode(prev, prev.lang, code),
-      }));
+      }), false, true);
     },
     [mutateState]
   );
 
   const handleLangChange = useCallback(
     (lang: SupportedLang) => {
-      mutateState((prev) => ({ ...prev, lang }), true);
+      mutateState((prev) => ({ ...prev, lang }), true, true);
     },
     [mutateState]
   );
@@ -710,7 +754,7 @@ export const App: React.FC = () => {
           return { ...prev, pythonMode: mode, code: { ...prev.code, python: nextCode } };
         }
         return prev;
-      }, true);
+      }, true, true);
     },
     [mutateState]
   );
@@ -734,7 +778,7 @@ export const App: React.FC = () => {
           next.pythonMode = 'classic';
         }
         return next;
-      }, true);
+      }, true, true);
       pushToast(`Applied template "${tpl.name}"`, 'ok');
     },
     [mutateState, pushToast]
@@ -770,7 +814,7 @@ export const App: React.FC = () => {
         javaSignature: sig,
         ...patchLangCode(prev, prev.lang, tpl),
         lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
-      }), true);
+      }), true, true);
       pushToast('Code reset — use history icon to retrieve previous code', 'info');
       return;
     }
@@ -781,6 +825,7 @@ export const App: React.FC = () => {
         ...patchLangCode(prev, prev.lang, tpl),
         lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
       }),
+      true,
       true
     );
     pushToast('Code reset — use history icon to retrieve previous code', 'info');
@@ -810,7 +855,7 @@ export const App: React.FC = () => {
     mutateState((prev) => ({
       ...prev,
       ...patchLangCode(prev, prev.lang, prevCode),
-    }), true);
+    }), true, true);
     pushToast('Retrieved last saved/submitted code', 'ok');
   }, [getLastRetrievableCode, mutateState, pushToast]);
 
@@ -834,7 +879,7 @@ export const App: React.FC = () => {
         cpp: (prev.cppMode ?? 'leetcode') === 'leetcode' ? cppSol : prev.code.cpp,
         python: (prev.pythonMode ?? 'leetcode') === 'leetcode' ? pySol : prev.code.python,
       },
-    }), true);
+    }), true, true);
     pushToast(`Detected: ${sig.inferredReason}`, 'ok');
   }, [mutateState, pushToast]);
 
@@ -860,7 +905,7 @@ export const App: React.FC = () => {
             ...(prev.lang === 'python' && (prev.pythonMode ?? 'leetcode') === 'leetcode' ? { python: pySol } : {}),
           },
         };
-      }, true);
+      }, true, true);
       setShowJavaSigModal(false);
       pushToast('Solution signature updated', 'ok');
     },
@@ -886,7 +931,7 @@ export const App: React.FC = () => {
           },
         ],
       };
-    }, true);
+    }, true, true);
     setSelectedCaseId(id);
     setConsoleTab('testcases');
   }, [mutateState]);
@@ -910,7 +955,7 @@ export const App: React.FC = () => {
           setSelectedCaseId(next[0]?.id ?? '');
         }
         return { ...prev, testcases: next };
-      }, true);
+      }, true, true);
     },
     [mutateState, selectedCaseId]
   );
@@ -920,7 +965,7 @@ export const App: React.FC = () => {
       mutateState((prev) => ({
         ...prev,
         testcases: prev.testcases.map((t) => (t.id === id ? { ...t, ...patch } : t)),
-      }));
+      }), false, true);
     },
     [mutateState]
   );
@@ -934,7 +979,7 @@ export const App: React.FC = () => {
           setSelectedCaseId(next[0]?.id ?? '');
         }
         return { ...prev, testcases: next };
-      }, true);
+      }, true, true);
     },
     [mutateState, selectedCaseId]
   );
@@ -965,7 +1010,7 @@ export const App: React.FC = () => {
       setRunResult(null);
 
       try {
-        await persistNow(st, false);
+        await saveProblemState(st);
 
         const needsOracle = normalizedCases.some(
           (tc) => tc.expectedOutput.trim().length === 0 && tc.input.trim().length > 0
@@ -1022,7 +1067,7 @@ export const App: React.FC = () => {
         setRunStatusText('');
       }
     },
-    [getSubmittableCode, isEmbedded, isRunning, nonce, persistNow, pushToast, updateSettings]
+    [getSubmittableCode, isEmbedded, isRunning, nonce, pushToast, updateSettings]
   );
 
   const handleRunAll = useCallback(() => {
@@ -1626,7 +1671,7 @@ export const App: React.FC = () => {
       }
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (stateRef.current) void persistNow(stateRef.current, true, true);
+        if (stateRef.current) void persistNow(stateRef.current, true, true, true);
         return;
       }
       if (mod && e.key.toLowerCase() === 'b') {
@@ -2050,11 +2095,11 @@ export const App: React.FC = () => {
                   ...prev,
                   lang,
                   ...patchLangCode(prev, lang, code),
-                }), true);
+                }), true, true);
                 pushToast('Restored submission code to editor', 'ok');
               }}
               notes={state.notes}
-              onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }))}
+              onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }), false, true)}
               onToggleTags={() => updateSettings({ showTags: !settings.showTags })}
               onCollapsePane={() => updateSettings({ hideProblemPane: true })}
               onShare={() => void handleShareExtension()}
