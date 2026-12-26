@@ -109,6 +109,7 @@ import {
   type ProblemSolveStatus,
 } from '../shared/problemList';
 import { ProblemListDrawer } from './components/ProblemListDrawer';
+import { UpdateBanner } from '../shared/components/UpdateBanner';
 import {
   fetchLatestSubmissionForProblem,
   fetchProblemRatingFallback,
@@ -1913,6 +1914,8 @@ export const App: React.FC = () => {
       />
 
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+
+      <UpdateBanner />
 
       <div className="lf-toast-wrap" role="region" aria-label="Notifications">
         {toasts.map((t) => {

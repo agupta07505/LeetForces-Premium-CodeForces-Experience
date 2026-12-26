@@ -166,4 +166,61 @@ function makeProblem(partial: Partial<ProblemData>): ProblemData {
   assert.match(generatePythonSolutionTemplate(sigDouble), /-> List\[float\]:/);
 }
 
+// Regression: C++ signed main() passthrough, long[][] edge list, void solve() override
+{
+  const baseSig = {
+    methodName: 'solve',
+    returnType: 'int' as const,
+    params: [{ name: 'n', type: 'int' as const, readMode: 'scalar' as const }],
+    hasTestCases: false,
+    booleanTrue: 'YES',
+    booleanFalse: 'NO',
+    arraySeparator: ' ' as const,
+    printArrayLength: false,
+    mode: 'method' as const,
+    inferredReason: 'test',
+  };
+  const cppSignedMain = `#include <bits/stdc++.h>\n#define int long long\nsigned main() { cout << 42; }`;
+  assert.equal(buildExecutableCpp(cppSignedMain, baseSig), cppSignedMain);
+
+  const cppIoOverride = buildExecutableCpp(`class Solution { public: void solve() { cout << "OK"; } };`, baseSig);
+  assert.match(cppIoOverride, /sol\.solve\(\);/);
+  assert.equal((cppIoOverride.match(/int main\(/g) || []).length, 1);
+
+  const sigLongEdges = {
+    ...baseSig,
+    returnType: 'void' as const,
+    params: [
+      { name: 'n', type: 'int' as const, readMode: 'scalar' as const },
+      { name: 'm', type: 'int' as const, readMode: 'scalar' as const },
+      { name: 'edges', type: 'long[][]' as const, readMode: 'edge-list-by-prev-two' as const, lenParam: 'm' },
+    ],
+  };
+  assert.match(
+    buildExecutableCpp(generateCppSolutionTemplate(sigLongEdges), sigLongEdges),
+    /vector<vector<long long>> edges/
+  );
+}
+
+// Regression: Python __future__ hoisting, recursion limit, def solve(self, data) override
+{
+  const baseSig = {
+    methodName: 'solve',
+    returnType: 'int' as const,
+    params: [{ name: 'n', type: 'int' as const, readMode: 'scalar' as const }],
+    hasTestCases: false,
+    booleanTrue: 'YES',
+    booleanFalse: 'NO',
+    arraySeparator: ' ' as const,
+    printArrayLength: false,
+    mode: 'method' as const,
+    inferredReason: 'test',
+  };
+  const pyCode = `from __future__ import annotations\nclass Solution:\n    def solve(self, data: List[str]) -> None:\n        print("YES")\n`;
+  const wrapped = buildExecutablePython(pyCode, baseSig);
+  assert.ok(wrapped.startsWith('from __future__ import annotations\n'));
+  assert.match(wrapped, /sys\.setrecursionlimit\(300000\)/);
+  assert.match(wrapped, /Solution\(\)\.solve\(__data\)/);
+}
+
 console.log('ALL solutionAdapter (C++ & Python) tests passed!');

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Code2,
@@ -18,8 +18,11 @@ import {
   SlidersHorizontal,
   Sun,
   Trash2,
+  Upload,
   XCircle,
 } from 'lucide-react';
+import { UpdateBanner } from '../shared/components/UpdateBanner';
+import { checkForUpdate, getCurrentVersion, type UpdateCheckResult } from '../shared/updateCheck';
 import {
   DEFAULT_SETTINGS,
   loadRecentProblems,
@@ -76,6 +79,114 @@ export const SettingsApp: React.FC = () => {
   const [ghBusy, setGhBusy] = useState(false);
   const [ghStatus, setGhStatus] = useState<{ ok: boolean; msg: string; url?: string } | null>(null);
   const [savedPing, setSavedPing] = useState(false);
+  const [includeTokenExport, setIncludeTokenExport] = useState(false);
+  const [backupStatus, setBackupStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+
+  const handleExportSettings = () => {
+    const exported: UserSettings = {
+      ...settings,
+      githubToken: includeTokenExport ? settings.githubToken : '',
+      companionToken: includeTokenExport ? settings.companionToken : '',
+    };
+    const payload = {
+      app: 'LeetForces',
+      schemaVersion: 1,
+      version: getCurrentVersion(),
+      exportedAt: new Date().toISOString(),
+      settings: exported,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = URL.createObjectURL(blob);
+    a.download = `leetforces-settings-${dateTag}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setBackupStatus({
+      ok: true,
+      msg: includeTokenExport
+        ? `Exported all settings (including tokens) to leetforces-settings-${dateTag}.json.`
+        : `Exported settings (tokens excluded for safety) to leetforces-settings-${dateTag}.json.`,
+    });
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const rawCandidate =
+        parsed && typeof parsed.settings === 'object' && parsed.settings !== null
+          ? (parsed.settings as Record<string, unknown>)
+          : parsed;
+      if (!rawCandidate || typeof rawCandidate !== 'object' || Array.isArray(rawCandidate)) {
+        throw new Error('Invalid settings file format.');
+      }
+
+      const patch: Partial<UserSettings> = {};
+      const defaultsRecord = DEFAULT_SETTINGS as unknown as Record<string, unknown>;
+      let importedCount = 0;
+
+      for (const [k, val] of Object.entries(rawCandidate)) {
+        if (!Object.prototype.hasOwnProperty.call(defaultsRecord, k)) continue;
+        // Preserve existing tokens when backup excluded them
+        if ((k === 'githubToken' || k === 'companionToken') && (!val || typeof val !== 'string')) {
+          continue;
+        }
+        if (k === 'customTemplates') {
+          if (Array.isArray(val)) {
+            patch.customTemplates = val.filter(
+              (t): t is UserSettings['customTemplates'][number] =>
+                Boolean(t && typeof t === 'object' && 'id' in t && 'lang' in t && 'code' in t)
+            );
+            importedCount++;
+          }
+          continue;
+        }
+        const expectedType = typeof defaultsRecord[k];
+        if (typeof val === expectedType) {
+          (patch as Record<string, unknown>)[k] = val;
+          importedCount++;
+        }
+      }
+
+      if (importedCount === 0) {
+        throw new Error('No recognized LeetForces settings were found in this file.');
+      }
+
+      const next: UserSettings = { ...DEFAULT_SETTINGS, ...settings, ...patch };
+      setSettings(next);
+      document.documentElement.setAttribute('data-theme', next.theme);
+      await saveSettings(next);
+      setBackupStatus({
+        ok: true,
+        msg: `Imported ${importedCount} settings${
+          patch.customTemplates ? ` (including ${patch.customTemplates.length} custom template(s))` : ''
+        }. All open tabs synced.`,
+      });
+      setSavedPing(true);
+      window.setTimeout(() => setSavedPing(false), 1400);
+    } catch (err) {
+      setBackupStatus({
+        ok: false,
+        msg: err instanceof Error ? err.message : 'Failed to import settings file.',
+      });
+    }
+  };
+
+  const handleManualUpdateCheck = async () => {
+    setUpdateChecking(true);
+    const res = await checkForUpdate(true);
+    setUpdateResult(res);
+    setUpdateChecking(false);
+  };
 
   const iconUrl =
     typeof chrome !== 'undefined' && chrome.runtime?.getURL
@@ -362,6 +473,56 @@ export const SettingsApp: React.FC = () => {
                     placeholder="Auto-detect"
                   />
                 </div>
+              </div>
+
+              <div className="lf-setting-card">
+                <h4>Backup &amp; Restore Settings</h4>
+                <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  Export all preferences, editor defaults, and custom templates to a JSON file, or import them on another browser/device.
+                </p>
+                <label className="lf-toggle-row">
+                  <span>Include GitHub &amp; Companion tokens in export (keep file private)</span>
+                  <input
+                    type="checkbox"
+                    checked={includeTokenExport}
+                    onChange={(e) => setIncludeTokenExport(e.target.checked)}
+                  />
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <button type="button" className="lf-btn lf-btn-primary" onClick={handleExportSettings}>
+                    <Download size={13} />
+                    <span>Export Settings</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="lf-btn"
+                    onClick={() => importInputRef.current?.click()}
+                  >
+                    <Upload size={13} />
+                    <span>Import Settings</span>
+                  </button>
+                  <input
+                    ref={importInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    style={{ display: 'none' }}
+                    onChange={(e) => void handleImportFile(e)}
+                  />
+                </div>
+                {backupStatus && (
+                  <div
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 7,
+                      background: backupStatus.ok ? 'var(--green-soft)' : 'var(--red-soft)',
+                      color: backupStatus.ok ? 'var(--green)' : 'var(--red)',
+                      fontSize: 12,
+                      fontWeight: 500,
+                    }}
+                  >
+                    {backupStatus.msg}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -901,6 +1062,71 @@ export const SettingsApp: React.FC = () => {
               </p>
 
               <div className="lf-setting-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <div>
+                    <h4 style={{ margin: 0 }}>Updates</h4>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+                      Installed version: <strong>v{getCurrentVersion()}</strong>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="lf-btn"
+                    disabled={updateChecking}
+                    onClick={() => void handleManualUpdateCheck()}
+                  >
+                    <RefreshCw size={13} className={updateChecking ? 'lf-spin' : undefined} />
+                    <span>{updateChecking ? 'Checking…' : 'Check for Updates'}</span>
+                  </button>
+                </div>
+
+                {updateResult && (
+                  <div
+                    style={{
+                      padding: '9px 11px',
+                      borderRadius: 7,
+                      background: updateResult.error
+                        ? 'var(--red-soft)'
+                        : updateResult.hasUpdate
+                        ? 'var(--accent-soft)'
+                        : 'var(--green-soft)',
+                      color: updateResult.error
+                        ? 'var(--red)'
+                        : updateResult.hasUpdate
+                        ? 'var(--accent)'
+                        : 'var(--green)',
+                      fontSize: 12.5,
+                      fontWeight: 500,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span>
+                      {updateResult.error
+                        ? `Could not check for updates: ${updateResult.error}`
+                        : updateResult.hasUpdate
+                        ? `New version v${updateResult.latestVersion} is available!`
+                        : `You're up to date (v${updateResult.currentVersion}).`}
+                    </span>
+                    {updateResult.hasUpdate && (
+                      <a
+                        className="lf-btn lf-btn-sm lf-btn-primary"
+                        href={updateResult.downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Download size={12} />
+                        <span>Download v{updateResult.latestVersion}</span>
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="lf-setting-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontSize: 15, fontWeight: 700 }}>Animesh Gupta</div>
@@ -941,6 +1167,7 @@ export const SettingsApp: React.FC = () => {
           )}
         </main>
       </div>
+      <UpdateBanner />
     </div>
   );
 };
