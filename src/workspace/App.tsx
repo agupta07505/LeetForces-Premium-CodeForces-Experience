@@ -1975,7 +1975,7 @@ export const App: React.FC = () => {
     <div className="lf-shell">
       <Header
         hasProblem={Boolean(problem)}
-        showTimer={settings.showTimer}
+        showTimer={settings.showTimer && !settings.simpleMode}
         isRunning={isRunning}
         isSubmitting={isSubmitting}
         canSubmitSamePage={isEmbedded}
@@ -1987,6 +1987,7 @@ export const App: React.FC = () => {
         userHandle={settings.cfHandle || problem.userHandle || null}
         theme={settings.theme}
         isEmbedded={isEmbedded}
+        simpleMode={Boolean(settings.simpleMode)}
         problemUrl={problem.url}
         onRun={handleRunAll}
         onSubmit={() => void handleSubmit()}

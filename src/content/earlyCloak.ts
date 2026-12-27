@@ -71,7 +71,7 @@
         background: ${bg} !important;
         overflow: hidden !important;
       }
-      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-profile-frame):not(#leetforces-portal-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill):not(#leetforces-pf-open-pill):not(#leetforces-pt-open-pill) {
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-problemset-frame):not(#leetforces-contests-frame):not(#leetforces-profile-frame):not(#leetforces-portal-frame):not(#leetforces-open-pill):not(#leetforces-ps-open-pill):not(#leetforces-ct-open-pill):not(#leetforces-pf-open-pill):not(#leetforces-pt-open-pill):not(#leetforces-cf-toggle-pill):not(#leetforces-ps-cf-pill):not(#leetforces-ct-cf-pill):not(#leetforces-pf-cf-pill):not(#leetforces-pt-cf-pill) {
         visibility: hidden !important;
       }
     `;

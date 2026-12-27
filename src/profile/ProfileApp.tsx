@@ -554,11 +554,22 @@ export const ProfileApp: React.FC = () => {
                 <button
                   type="button"
                   className="pf-edit-btn"
-                  onClick={() =>
-                    isSelf
-                      ? navigate('https://codeforces.com/settings/social')
-                      : closeOverlay()
+                  disabled={Boolean(settings.simpleMode && isSelf)}
+                  title={
+                    settings.simpleMode && isSelf
+                      ? 'Profile editing is disabled in Simple Mode'
+                      : undefined
                   }
+                  style={
+                    settings.simpleMode && isSelf
+                      ? { opacity: 0.5, cursor: 'not-allowed' }
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (settings.simpleMode && isSelf) return;
+                    if (isSelf) navigate('https://codeforces.com/settings/social');
+                    else closeOverlay();
+                  }}
                 >
                   {isSelf ? 'Edit Profile' : 'View on Codeforces'}
                 </button>

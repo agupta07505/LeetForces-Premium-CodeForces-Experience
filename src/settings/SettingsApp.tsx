@@ -419,6 +419,23 @@ export const SettingsApp: React.FC = () => {
               </div>
 
               <div className="lf-setting-card">
+                <h4>Simple Mode</h4>
+                <label className="lf-toggle-row">
+                  <span>
+                    Enable Simple Mode
+                    <small style={{ display: 'block', fontSize: 11.5, fontWeight: 400, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      Shows only Problems, Settings, and Profile. Hides extra navigation, timer, tags, and disables Edit Profile.
+                    </small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.simpleMode)}
+                    onChange={(e) => void update({ simpleMode: e.target.checked })}
+                  />
+                </label>
+              </div>
+
+              <div className="lf-setting-card">
                 <h4>Workspace Behavior</h4>
                 <label className="lf-toggle-row">
                   <span>Auto-open LeetForces on Codeforces</span>
@@ -426,6 +443,14 @@ export const SettingsApp: React.FC = () => {
                     type="checkbox"
                     checked={settings.autoOpenOnCF}
                     onChange={(e) => void update({ autoOpenOnCF: e.target.checked })}
+                  />
+                </label>
+                <label className="lf-toggle-row">
+                  <span>Show floating &ldquo;Codeforces View&rdquo; toggle button</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showToggleCFButton ?? true}
+                    onChange={(e) => void update({ showToggleCFButton: e.target.checked })}
                   />
                 </label>
                 <label className="lf-toggle-row">

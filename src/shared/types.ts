@@ -287,6 +287,8 @@ export interface UserSettings {
   autoPauseTimerOnAC: boolean;
   showTimer: boolean;
   showOpenInCFButton: boolean;
+  showToggleCFButton?: boolean;
+  simpleMode?: boolean;
   showOriginalCFOnProblemset: boolean;
   githubEnabled: boolean;
   githubToken: string;

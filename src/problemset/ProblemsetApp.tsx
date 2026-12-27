@@ -340,8 +340,8 @@ export const ProblemsetApp: React.FC = () => {
       />
 
       <main className="ps-main">
-        {/* Row 1: Topic links with subtle counts + Expand */}
-        {topTags.length > 0 && (
+        {/* Row 1: Topic links with subtle counts + Expand (hidden in Simple Mode) */}
+        {!settings.simpleMode && topTags.length > 0 && (
           <section className={`ps-topic-links${expandTags ? ' expanded' : ''}`}>
             <div className="ps-topic-list">
               {topTags.map(([tag, count]) => (
@@ -547,17 +547,19 @@ export const ProblemsetApp: React.FC = () => {
               </span>
             </span>
 
-            <button
-              type="button"
-              className="lf-btn lf-btn-icon"
-              style={{ width: 30, height: 30 }}
-              disabled={filtered.length === 0}
-              onClick={handlePickRandom}
-              title="Pick random question"
-              aria-label="Pick random question"
-            >
-              <Shuffle size={15} />
-            </button>
+            {!settings.simpleMode && (
+              <button
+                type="button"
+                className="lf-btn lf-btn-icon"
+                style={{ width: 30, height: 30 }}
+                disabled={filtered.length === 0}
+                onClick={handlePickRandom}
+                title="Pick random question"
+                aria-label="Pick random question"
+              >
+                <Shuffle size={15} />
+              </button>
+            )}
           </div>
         </section>
 

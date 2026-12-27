@@ -1,7 +1,23 @@
 import type { CodeTemplate, SupportedLang } from './types';
 
 export const BUILTIN_TEMPLATES: CodeTemplate[] = [
-  // Java Classic CF templates (LeetCode-style Java uses javaAdapter.ts)
+  // Java Classic CF templates (simple Scanner default matches CF Infinity; FastReader available below)
+  {
+    id: 'java-simple',
+    name: 'Simple (Scanner)',
+    lang: 'java',
+    isBuiltin: true,
+    code: `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        // Write your solution here
+        
+    }
+}
+`,
+  },
   {
     id: 'java-fast-reader',
     name: 'FastReader (Codeforces)',
@@ -194,7 +210,25 @@ int main() {
 }
 `,
   },
-  // Python templates
+  // Python templates (simple standard I/O default)
+  {
+    id: 'py-standard',
+    name: 'Standard (input / print)',
+    lang: 'python',
+    isBuiltin: true,
+    code: `import sys
+input = sys.stdin.readline
+
+
+def solve():
+    # Write your solution here
+    pass
+
+
+if __name__ == "__main__":
+    solve()
+`,
+  },
   {
     id: 'py-fast-io',
     name: 'Fast I/O (sys.stdin.buffer)',
@@ -216,27 +250,6 @@ def solve() -> None:
 
 if __name__ == "__main__":
     solve()
-`,
-  },
-  {
-    id: 'py-standard',
-    name: 'Standard (input / print)',
-    lang: 'python',
-    isBuiltin: true,
-    code: `import sys
-input = sys.stdin.readline
-
-
-def solve():
-    # Write your solution here
-    pass
-
-
-if __name__ == "__main__":
-    t = 1
-    # t = int(input())
-    for _ in range(t):
-        solve()
 `,
   },
   // JavaScript templates

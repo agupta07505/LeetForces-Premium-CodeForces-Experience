@@ -26,6 +26,7 @@ interface HeaderProps {
   userHandle: string | null;
   theme: AppTheme;
   isEmbedded: boolean;
+  simpleMode?: boolean;
   problemUrl?: string;
   onRun: () => void;
   onSubmit: () => void;
@@ -68,6 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
   userHandle,
   theme,
   isEmbedded,
+  simpleMode,
   problemUrl,
   onRun,
   onSubmit,
@@ -202,6 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
           userHandle={userHandle}
           theme={theme}
           isEmbedded={isEmbedded}
+          simpleMode={simpleMode}
           problemUrl={problemUrl}
           onToggleTheme={onToggleTheme}
           onOpenNotes={onOpenNotes}

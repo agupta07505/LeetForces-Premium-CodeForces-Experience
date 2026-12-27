@@ -48,6 +48,7 @@ export interface ProfileMenuProps {
   userHandle: string | null;
   theme: AppTheme;
   isEmbedded: boolean;
+  simpleMode?: boolean;
   problemUrl?: string;
   onToggleTheme: () => void;
   onOpenNotes?: () => void;
@@ -159,6 +160,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
   userHandle,
   theme,
   isEmbedded,
+  simpleMode,
   problemUrl,
   onToggleTheme,
   onOpenNotes,
@@ -333,90 +335,103 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({
             </div>
           </button>
 
-          <div className="lf-pm-grid">
-            <button
-              type="button"
-              className="lf-pm-tile"
-              onClick={() => closeAnd(() => onNavigateUrl('https://codeforces.com/problemset'))}
-              role="menuitem"
-            >
-              <span className="lf-pm-tile-ico green">
-                <HiClipboardDocumentList size={21} />
-              </span>
-              <span className="lf-pm-tile-lbl">Problems</span>
-            </button>
+          {!simpleMode && (
+            <div className="lf-pm-grid">
+              <button
+                type="button"
+                className="lf-pm-tile"
+                onClick={() => closeAnd(() => onNavigateUrl('https://codeforces.com/problemset'))}
+                role="menuitem"
+              >
+                <span className="lf-pm-tile-ico green">
+                  <HiClipboardDocumentList size={21} />
+                </span>
+                <span className="lf-pm-tile-lbl">Problems</span>
+              </button>
 
-            <button
-              type="button"
-              className="lf-pm-tile"
-              onClick={() => closeAnd(() => onNavigateUrl('https://codeforces.com/contests'))}
-              role="menuitem"
-            >
-              <span className="lf-pm-tile-ico amber">
-                <FaTrophy size={18} />
-              </span>
-              <span className="lf-pm-tile-lbl">Contests</span>
-            </button>
+              <button
+                type="button"
+                className="lf-pm-tile"
+                onClick={() => closeAnd(() => onNavigateUrl('https://codeforces.com/contests'))}
+                role="menuitem"
+              >
+                <span className="lf-pm-tile-ico amber">
+                  <FaTrophy size={18} />
+                </span>
+                <span className="lf-pm-tile-lbl">Contests</span>
+              </button>
 
-            <button
-              type="button"
-              className="lf-pm-tile"
-              onClick={() =>
-                closeAnd(() => {
-                  if (onOpenNotes) {
-                    onOpenNotes();
-                  } else {
-                    onNavigateUrl('https://codeforces.com/gyms');
-                  }
-                })
-              }
-              role="menuitem"
-            >
-              <span className="lf-pm-tile-ico blue">
-                <HiBookOpen size={20} />
-              </span>
-              <span className="lf-pm-tile-lbl">{onOpenNotes ? 'Notes' : 'Gyms'}</span>
-            </button>
+              <button
+                type="button"
+                className="lf-pm-tile"
+                onClick={() =>
+                  closeAnd(() => {
+                    if (onOpenNotes) {
+                      onOpenNotes();
+                    } else {
+                      onNavigateUrl('https://codeforces.com/gyms');
+                    }
+                  })
+                }
+                role="menuitem"
+              >
+                <span className="lf-pm-tile-ico blue">
+                  <HiBookOpen size={20} />
+                </span>
+                <span className="lf-pm-tile-lbl">{onOpenNotes ? 'Notes' : 'Gyms'}</span>
+              </button>
 
-            <button
-              type="button"
-              className="lf-pm-tile"
-              onClick={() => closeAnd(() => onNavigateUrl(profileUrl))}
-              role="menuitem"
-            >
-              <span className="lf-pm-tile-ico teal">
-                <HiChartPie size={21} />
-              </span>
-              <span className="lf-pm-tile-lbl">Progress</span>
-            </button>
+              <button
+                type="button"
+                className="lf-pm-tile"
+                onClick={() => closeAnd(() => onNavigateUrl(profileUrl))}
+                role="menuitem"
+              >
+                <span className="lf-pm-tile-ico teal">
+                  <HiChartPie size={21} />
+                </span>
+                <span className="lf-pm-tile-lbl">Progress</span>
+              </button>
 
-            <button
-              type="button"
-              className="lf-pm-tile"
-              onClick={() =>
-                closeAnd(() => {
-                  if (onOpenSubmissions) {
-                    onOpenSubmissions();
-                  } else {
-                    onNavigateUrl(
-                      effectiveHandle
-                        ? `https://codeforces.com/submissions/${encodeURIComponent(effectiveHandle)}`
-                        : 'https://codeforces.com/problemset/status'
-                    );
-                  }
-                })
-              }
-              role="menuitem"
-            >
-              <span className="lf-pm-tile-ico orange">
-                <HiClock size={20} />
-              </span>
-              <span className="lf-pm-tile-lbl">Submissions</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                className="lf-pm-tile"
+                onClick={() =>
+                  closeAnd(() => {
+                    if (onOpenSubmissions) {
+                      onOpenSubmissions();
+                    } else {
+                      onNavigateUrl(
+                        effectiveHandle
+                          ? `https://codeforces.com/submissions/${encodeURIComponent(effectiveHandle)}`
+                          : 'https://codeforces.com/problemset/status'
+                      );
+                    }
+                  })
+                }
+                role="menuitem"
+              >
+                <span className="lf-pm-tile-ico orange">
+                  <HiClock size={20} />
+                </span>
+                <span className="lf-pm-tile-lbl">Submissions</span>
+              </button>
+            </div>
+          )}
 
           <div className="lf-pm-list">
-            {onOpenShortcuts && (
+            {simpleMode && (
+              <button
+                type="button"
+                className="lf-pm-row"
+                onClick={() => closeAnd(() => onNavigateUrl('https://codeforces.com/problemset'))}
+                role="menuitem"
+              >
+                <HiClipboardDocumentList size={16} className="lf-pm-row-ico" />
+                <span className="lf-pm-row-lbl">Problems</span>
+              </button>
+            )}
+            {!simpleMode && onOpenShortcuts && (
               <button
                 type="button"
                 className="lf-pm-row"
