@@ -76,13 +76,13 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
 
   return (
     <div className="lf-modal-backdrop" onClick={onClose}>
-      <div className="lf-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+      <div className="lf-modal" style={{ maxWidth: 500 }} onClick={(e) => e.stopPropagation()}>
         <div className="lf-modal-header">
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
             <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
             <span>About LeetForces</span>
             <span className="lf-badge badge-unrated" style={{ fontSize: 10.5 }}>
-              v2.1.0
+              v2.2.0
             </span>
           </div>
           <button type="button" className="lf-btn lf-btn-icon" onClick={onClose} aria-label="Close">
@@ -101,7 +101,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
                   {AUTHOR.role}
                 </div>
               </div>
-              <span className="lf-badge badge-easy">
+              <span className="lf-badge badge-easy" style={{ flexShrink: 0 }}>
                 <Scale size={11} />
                 <span>GPL-3.0</span>
               </span>
