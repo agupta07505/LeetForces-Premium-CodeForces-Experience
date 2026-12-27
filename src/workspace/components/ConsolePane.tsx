@@ -5,8 +5,6 @@ import {
   ChevronUp,
   Code2,
   ExternalLink,
-  Maximize2,
-  Minimize2,
   Plus,
   Terminal,
   X,
@@ -265,7 +263,6 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
   const [showRefForm, setShowRefForm] = useState(false);
   const [refLang, setRefLang] = useState<SupportedLang>('cpp');
   const [refCode, setRefCode] = useState('');
-  const [expanded, setExpanded] = useState(false);
   const gutterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -337,8 +334,6 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
 
   const panelStyle: React.CSSProperties = collapsed
     ? { flex: '0 0 38px', minHeight: 38 }
-    : expanded
-    ? { height: '65%', flex: '0 0 65%', minHeight: 200 }
     : { height: `${heightPct}%`, flex: `0 0 ${heightPct}%`, minHeight: 130 };
 
   const sourceLineCount = Math.max(1, sourceDraft.split('\n').length);
@@ -374,17 +369,6 @@ export const ConsolePane: React.FC<ConsolePaneProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          {!collapsed && (
-            <button
-              type="button"
-              className="lf-btn lf-btn-icon"
-              onClick={() => setExpanded((v) => !v)}
-              title={expanded ? 'Restore console height' : 'Maximize console'}
-              aria-label={expanded ? 'Restore console height' : 'Maximize console'}
-            >
-              {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            </button>
-          )}
           <button
             type="button"
             className="lf-btn lf-btn-icon"

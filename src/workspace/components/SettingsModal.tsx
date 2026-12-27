@@ -241,16 +241,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     value={javaMode}
                     onChange={(e) => onJavaModeChange(e.target.value as JavaEditorMode)}
                   >
-                    <option value="leetcode">LeetCode-style (class Solution)</option>
                     <option value="classic">
                       Classic Codeforces (
                       {activeLang === 'java'
-                        ? 'Main.java'
+                        ? 'Main.java · stdin/stdout'
                         : activeLang === 'cpp'
-                        ? 'main()'
-                        : 'script'}
+                        ? 'main() · cin/cout'
+                        : 'script · stdin/stdout'}
                       )
                     </option>
+                    <option value="leetcode">LeetCode-style (class Solution)</option>
                   </select>
                 </div>
                 <div className="lf-field">
@@ -262,8 +262,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       activeLang === 'java'
                         ? settings.defaultJavaMode
                         : activeLang === 'cpp'
-                        ? (settings.defaultCppMode ?? 'leetcode')
-                        : (settings.defaultPythonMode ?? 'leetcode')
+                        ? (settings.defaultCppMode ?? 'classic')
+                        : (settings.defaultPythonMode ?? 'classic')
                     }
                     onChange={(e) => {
                       const val = e.target.value as JavaEditorMode;
@@ -272,16 +272,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       else onUpdate({ defaultPythonMode: val });
                     }}
                   >
-                    <option value="leetcode">LeetCode-style (class Solution)</option>
                     <option value="classic">
                       Classic Codeforces (
                       {activeLang === 'java'
-                        ? 'Main.java'
+                        ? 'Main.java · stdin/stdout'
                         : activeLang === 'cpp'
-                        ? 'main()'
-                        : 'script'}
+                        ? 'main() · cin/cout'
+                        : 'script · stdin/stdout'}
                       )
                     </option>
+                    <option value="leetcode">LeetCode-style (class Solution)</option>
                   </select>
                 </div>
               </div>

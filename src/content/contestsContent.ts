@@ -50,6 +50,7 @@
     }
     const el = document.createElement('iframe');
     el.id = 'leetforces-contests-frame';
+    el.allow = 'clipboard-read; clipboard-write';
     el.src = chrome.runtime.getURL(
       `contests.html?nonce=${encodeURIComponent(nonce)}&theme=${encodeURIComponent(activeTheme)}`
     );

@@ -53,6 +53,7 @@
     }
     const el = document.createElement('iframe');
     el.id = 'leetforces-problemset-frame';
+    el.allow = 'clipboard-read; clipboard-write';
     el.src = chrome.runtime.getURL(
       `problemset.html?nonce=${encodeURIComponent(nonce)}&theme=${encodeURIComponent(activeTheme)}`
     );

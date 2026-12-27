@@ -2,8 +2,8 @@ import React, { useMemo } from 'react';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import {
+  BookOpen,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
@@ -28,9 +28,11 @@ import { SubmissionsTab } from './SubmissionsTab';
 interface ProblemPaneProps {
   problem: ProblemData;
   widthPct: number;
+  expanded?: boolean;
+  narrow?: boolean;
   settings: UserSettings;
-  activeTab: 'description' | 'submissions' | 'notes';
-  onTabChange: (tab: 'description' | 'submissions' | 'notes') => void;
+  activeTab: 'description' | 'submissions' | 'materials' | 'notes';
+  onTabChange: (tab: 'description' | 'submissions' | 'materials' | 'notes') => void;
   history: SubmissionRecord[];
   isRefreshingCfHistory: boolean;
   onRefreshCfHistory: () => void;
@@ -38,7 +40,6 @@ interface ProblemPaneProps {
   notes: string;
   onNotesChange: (next: string) => void;
   onToggleTags: () => void;
-  onCollapsePane: () => void;
   onShare: () => void;
   onOpenAbout: () => void;
 }
@@ -113,6 +114,8 @@ const MathSection: React.FC<{ html: string }> = ({ html }) => {
 export const ProblemPane: React.FC<ProblemPaneProps> = ({
   problem,
   widthPct,
+  expanded,
+  narrow,
   settings,
   activeTab,
   onTabChange,
@@ -123,16 +126,20 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
   notes,
   onNotesChange,
   onToggleTags,
-  onCollapsePane,
   onShare,
   onOpenAbout,
 }) => {
   const diff = getDifficultyInfo(problem.rating);
+  const materials = problem.contestMaterials ?? [];
 
   return (
     <section
-      className="lf-panel lf-panel-problem"
-      style={{ width: `${widthPct}%`, flex: `0 0 ${widthPct}%` }}
+      className={`lf-panel lf-panel-problem${narrow && !expanded ? ' is-cramped' : ''}`}
+      style={
+        expanded
+          ? { flex: '1 1 0', width: 'auto' }
+          : { width: `${widthPct}%`, flex: `0 0 ${widthPct}%` }
+      }
     >
       <div className="lf-tabbar">
         <div className="lf-tabs">
@@ -156,6 +163,20 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
               <span className="lf-tab-count">{history.length}</span>
             )}
           </button>
+          {materials.length > 0 && (
+            <>
+              <span className="lf-tab-sep" />
+              <button
+                type="button"
+                className={`lf-tab${activeTab === 'materials' ? ' active' : ''}`}
+                onClick={() => onTabChange('materials')}
+              >
+                <BookOpen size={13} style={{ color: activeTab === 'materials' ? 'var(--accent)' : undefined }} />
+                <span>Materials</span>
+                <span className="lf-tab-count">{materials.length}</span>
+              </button>
+            </>
+          )}
           <span className="lf-tab-sep" />
           <button
             type="button"
@@ -180,16 +201,6 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
               <span>Sync</span>
             </button>
           )}
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            style={{ width: 26, height: 26 }}
-            onClick={onCollapsePane}
-            title="Collapse panel (Ctrl+B)"
-            aria-label="Collapse panel"
-          >
-            <ChevronLeft size={15} />
-          </button>
         </div>
       </div>
 
@@ -296,6 +307,52 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'materials' && (
+        <div className="lf-scroll-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            Official contest announcements, editorials, and tutorials from Codeforces.
+          </div>
+          {materials.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+              No contest materials available for this problem.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {materials.map((m) => (
+                <a
+                  key={m.url}
+                  href={m.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    textDecoration: 'none',
+                    fontSize: 13.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                    <BookOpen size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {m.title}
+                    </span>
+                  </span>
+                  <ExternalLink size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                </a>
+              ))}
             </div>
           )}
         </div>

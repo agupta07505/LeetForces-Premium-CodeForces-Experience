@@ -192,18 +192,20 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
           </span>
         </div>
 
-        {settings.showOpenInCFButton && (
-          <button
-            type="button"
-            className="lf-btn lf-btn-sm"
-            onClick={onOpenInCodeforces}
-            title="Open original problem page on Codeforces"
-            style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)' }}
-          >
-            <ExternalLink size={12} />
-            <span className="lf-hide-mobile">Open CF</span>
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {settings.showOpenInCFButton && (
+            <button
+              type="button"
+              className="lf-btn lf-btn-sm"
+              onClick={onOpenInCodeforces}
+              title="Open original problem page on Codeforces"
+              style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)' }}
+            >
+              <ExternalLink size={12} />
+              <span className="lf-hide-mobile">Open CF</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="lf-editor-toolbar">

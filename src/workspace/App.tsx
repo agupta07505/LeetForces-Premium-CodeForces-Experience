@@ -2,11 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
+  CheckSquare,
+  Code2,
   ExternalLink,
+  FileText,
+  History,
   Info,
   Loader2,
-  PanelLeftOpen,
+  NotebookPen,
+  Terminal,
   X,
   XCircle,
 } from 'lucide-react';
@@ -50,8 +56,8 @@ import {
 
 function getLangMode(st: ProblemState, lang: SupportedLang): JavaEditorMode {
   if (lang === 'java') return st.javaMode;
-  if (lang === 'cpp') return st.cppMode ?? 'leetcode';
-  if (lang === 'python') return st.pythonMode ?? 'leetcode';
+  if (lang === 'cpp') return st.cppMode ?? 'classic';
+  if (lang === 'python') return st.pythonMode ?? 'classic';
   return 'classic';
 }
 
@@ -60,12 +66,12 @@ function getLangCode(st: ProblemState, lang: SupportedLang): string {
     return st.javaMode === 'leetcode' ? st.javaSolutionCode : st.javaClassicCode;
   }
   if (lang === 'cpp') {
-    return (st.cppMode ?? 'leetcode') === 'leetcode'
+    return (st.cppMode ?? 'classic') === 'leetcode'
       ? (st.cppSolutionCode ?? st.code.cpp)
       : (st.cppClassicCode ?? st.code.cpp);
   }
   if (lang === 'python') {
-    return (st.pythonMode ?? 'leetcode') === 'leetcode'
+    return (st.pythonMode ?? 'classic') === 'leetcode'
       ? (st.pythonSolutionCode ?? st.code.python)
       : (st.pythonClassicCode ?? st.code.python);
   }
@@ -79,12 +85,12 @@ function patchLangCode(prev: ProblemState, lang: SupportedLang, code: string): P
       : { javaClassicCode: code, code: { ...prev.code, java: code } };
   }
   if (lang === 'cpp') {
-    return (prev.cppMode ?? 'leetcode') === 'leetcode'
+    return (prev.cppMode ?? 'classic') === 'leetcode'
       ? { cppSolutionCode: code, code: { ...prev.code, cpp: code } }
       : { cppClassicCode: code, code: { ...prev.code, cpp: code } };
   }
   if (lang === 'python') {
-    return (prev.pythonMode ?? 'leetcode') === 'leetcode'
+    return (prev.pythonMode ?? 'classic') === 'leetcode'
       ? { pythonSolutionCode: code, code: { ...prev.code, python: code } }
       : { pythonClassicCode: code, code: { ...prev.code, python: code } };
   }
@@ -159,7 +165,7 @@ export const App: React.FC = () => {
   const [problem, setProblem] = useState<ProblemData | null>(null);
   const [state, setState] = useState<ProblemState | null>(null);
 
-  const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'notes'>('description');
+  const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'materials' | 'notes'>('description');
   const [consoleTab, setConsoleTab] = useState<'testcases' | 'result'>('testcases');
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
 
@@ -193,6 +199,8 @@ export const App: React.FC = () => {
   const mainRef = useRef<HTMLDivElement | null>(null);
   const rightColRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const pcSyncTimerRef = useRef<number | null>(null);
+  const dirtyPcSyncRef = useRef(false);
   const pollTimerRef = useRef<number | null>(null);
   const submitResolversRef = useRef<Map<string, (res: CfSubmitResult) => void>>(new Map());
   const stateRef = useRef<ProblemState | null>(null);
@@ -370,6 +378,11 @@ export const App: React.FC = () => {
         window.clearTimeout(pollTimerRef.current);
         pollTimerRef.current = null;
       }
+      if (pcSyncTimerRef.current) {
+        window.clearTimeout(pcSyncTimerRef.current);
+        pcSyncTimerRef.current = null;
+      }
+      dirtyPcSyncRef.current = false;
       lastSyncWarnRef.current = '';
 
       setProblem(pdata);
@@ -401,10 +414,10 @@ export const App: React.FC = () => {
           rating: pdata.rating ?? existing.rating,
           selectedCompiler: nextComp,
           javaSignature: sig,
-          cppMode: existing.cppMode ?? (cppHasCustom ? 'classic' : (loadedSettings.defaultCppMode ?? 'leetcode')),
+          cppMode: existing.cppMode ?? (cppHasCustom ? 'classic' : (loadedSettings.defaultCppMode ?? 'classic')),
           cppSolutionCode: existing.cppSolutionCode ?? generateCppSolutionTemplate(sig),
           cppClassicCode: existing.cppClassicCode ?? (existing.code.cpp || getDefaultTemplate('cpp').code),
-          pythonMode: existing.pythonMode ?? (pyHasCustom ? 'classic' : (loadedSettings.defaultPythonMode ?? 'leetcode')),
+          pythonMode: existing.pythonMode ?? (pyHasCustom ? 'classic' : (loadedSettings.defaultPythonMode ?? 'classic')),
           pythonSolutionCode: existing.pythonSolutionCode ?? generatePythonSolutionTemplate(sig),
           pythonClassicCode: existing.pythonClassicCode ?? (existing.code.python || getDefaultTemplate('python').code),
         };
@@ -427,14 +440,7 @@ export const App: React.FC = () => {
         );
       }
 
-      // Sync problem folder to PC immediately on open so files are always present
-      if (loadedSettings.fsSyncEnabled) {
-        void syncProblemToPC(existing, pdata, loadedSettings, false).then((status) => {
-          if (problemRef.current?.key !== pdata.key) return;
-          setSyncStatus(status);
-          reportSyncWarning(status);
-        });
-      }
+      // Do NOT write to PC folder on open (wait until 30s after an actual edit or Ctrl+S).
 
       // Resume background verdict polling if a recent submission is still queued/testing
       const pendingSub = existing.history.find(
@@ -483,7 +489,7 @@ export const App: React.FC = () => {
         });
       }
     },
-    [reportSyncWarning]
+    []
   );
 
   // Host <-> Workspace communication (embedded mode) or cache hydration (standalone tab)
@@ -542,6 +548,8 @@ export const App: React.FC = () => {
         );
         setSyncStatus(nextStatus);
         if (nextStatus.state === 'saved') {
+          lastSyncWarnRef.current = '';
+          dirtyPcSyncRef.current = false;
           pushToast(`Linked & saved to ${nextStatus.folderName}`, 'ok');
         }
       }
@@ -559,59 +567,100 @@ export const App: React.FC = () => {
     };
   }, [pushToast]);
 
-  // Real-time debounced auto-save to browser storage AND PC folder
-  const persistNow = useCallback(
+  // Flush local PC folder sync (only called 30s after an edit or explicitly on Ctrl+S)
+  const flushPcSyncNow = useCallback(
     async (nextState: ProblemState, showToast = false, requestPermission = false) => {
-      await saveProblemState(nextState);
-      if (settingsRef.current.fsSyncEnabled) {
-        setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
-        const status = await syncProblemToPC(
-          nextState,
-          problemRef.current,
-          settingsRef.current,
-          requestPermission
-        );
-        setSyncStatus(status);
-        if (showToast) {
-          if (status.state === 'saved') {
-            lastSyncWarnRef.current = '';
-            pushToast(`Saved to ${status.folderName}`, 'ok');
-          } else if (status.state === 'error') {
-            lastSyncWarnRef.current = `${status.state}:${status.label}`;
-            pushToast(`Saved in browser — PC sync failed: ${status.label}`, 'err');
-          } else if (status.state === 'permission-needed') {
-            lastSyncWarnRef.current = `${status.state}:${status.label}`;
-            pushToast(`Saved in browser — reconnect "${status.folderName || 'folder'}" for PC sync`, 'warn');
-          } else {
-            pushToast(`Saved locally (${status.label})`, 'info');
-          }
+      if (pcSyncTimerRef.current) {
+        window.clearTimeout(pcSyncTimerRef.current);
+        pcSyncTimerRef.current = null;
+      }
+      dirtyPcSyncRef.current = false;
+
+      if (!settingsRef.current.fsSyncEnabled) {
+        if (showToast) pushToast('Saved locally', 'ok');
+        return;
+      }
+
+      setSyncStatus((curr) => ({ ...curr, state: 'saving', label: 'Saving…' }));
+      const status = await syncProblemToPC(
+        nextState,
+        problemRef.current,
+        settingsRef.current,
+        requestPermission
+      );
+      setSyncStatus(status);
+
+      if (showToast) {
+        if (status.state === 'saved') {
+          lastSyncWarnRef.current = '';
+          pushToast(`Saved to ${status.folderName}`, 'ok');
+        } else if (status.state === 'error') {
+          lastSyncWarnRef.current = `${status.state}:${status.label}`;
+          pushToast(`Saved in browser — PC sync failed: ${status.label}`, 'err');
+        } else if (status.state === 'permission-needed') {
+          lastSyncWarnRef.current = `${status.state}:${status.label}`;
+          pushToast(`Saved in browser — reconnect "${status.folderName || 'folder'}" for PC sync`, 'warn');
         } else {
-          reportSyncWarning(status);
+          pushToast(`Saved locally (${status.label})`, 'info');
         }
-      } else if (showToast) {
-        pushToast('Saved locally', 'ok');
+      } else {
+        reportSyncWarning(status);
       }
     },
     [pushToast, reportSyncWarning]
   );
 
+  // Schedule PC folder sync for 30s after the most recent edit
+  const schedulePcSync = useCallback(() => {
+    dirtyPcSyncRef.current = true;
+    if (!settingsRef.current.fsSyncEnabled) return;
+    if (pcSyncTimerRef.current) window.clearTimeout(pcSyncTimerRef.current);
+    pcSyncTimerRef.current = window.setTimeout(() => {
+      pcSyncTimerRef.current = null;
+      if (dirtyPcSyncRef.current && stateRef.current && settingsRef.current.fsSyncEnabled) {
+        void flushPcSyncNow(stateRef.current, false, false);
+      }
+    }, 30_000);
+  }, [flushPcSyncNow]);
+
+  // Fast browser storage save; PC folder sync runs only when syncToPc=true (Ctrl+S) or 30s after edits
+  const persistNow = useCallback(
+    async (
+      nextState: ProblemState,
+      showToast = false,
+      requestPermission = false,
+      syncToPc = false
+    ) => {
+      await saveProblemState(nextState);
+      if (syncToPc) {
+        await flushPcSyncNow(nextState, showToast, requestPermission);
+      } else if (showToast) {
+        pushToast('Saved locally', 'ok');
+      }
+    },
+    [flushPcSyncNow, pushToast]
+  );
+
   const mutateState = useCallback(
-    (updater: (prev: ProblemState) => ProblemState, immediate = false) => {
+    (updater: (prev: ProblemState) => ProblemState, immediate = false, markDirtyForPc = false) => {
       setState((prev) => {
         if (!prev) return prev;
         const next = { ...updater(prev), updatedAt: Date.now() };
         if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
         if (immediate) {
-          void persistNow(next, false);
+          void persistNow(next, false, false, false);
         } else {
           saveTimerRef.current = window.setTimeout(() => {
-            void persistNow(next, false);
+            void persistNow(next, false, false, false);
           }, 550);
+        }
+        if (markDirtyForPc) {
+          schedulePcSync();
         }
         return next;
       });
     },
-    [persistNow]
+    [persistNow, schedulePcSync]
   );
 
   // Timer tick every second while running
@@ -624,6 +673,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (pcSyncTimerRef.current) window.clearTimeout(pcSyncTimerRef.current);
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
     };
   }, []);
@@ -663,14 +713,14 @@ export const App: React.FC = () => {
       mutateState((prev) => ({
         ...prev,
         ...patchLangCode(prev, prev.lang, code),
-      }));
+      }), false, true);
     },
     [mutateState]
   );
 
   const handleLangChange = useCallback(
     (lang: SupportedLang) => {
-      mutateState((prev) => ({ ...prev, lang }), true);
+      mutateState((prev) => ({ ...prev, lang }), true, true);
     },
     [mutateState]
   );
@@ -710,7 +760,7 @@ export const App: React.FC = () => {
           return { ...prev, pythonMode: mode, code: { ...prev.code, python: nextCode } };
         }
         return prev;
-      }, true);
+      }, true, true);
     },
     [mutateState]
   );
@@ -734,7 +784,7 @@ export const App: React.FC = () => {
           next.pythonMode = 'classic';
         }
         return next;
-      }, true);
+      }, true, true);
       pushToast(`Applied template "${tpl.name}"`, 'ok');
     },
     [mutateState, pushToast]
@@ -770,7 +820,7 @@ export const App: React.FC = () => {
         javaSignature: sig,
         ...patchLangCode(prev, prev.lang, tpl),
         lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
-      }), true);
+      }), true, true);
       pushToast('Code reset — use history icon to retrieve previous code', 'info');
       return;
     }
@@ -781,6 +831,7 @@ export const App: React.FC = () => {
         ...patchLangCode(prev, prev.lang, tpl),
         lastSavedCode: { ...(prev.lastSavedCode ?? {}), [prev.lang]: previousCode },
       }),
+      true,
       true
     );
     pushToast('Code reset — use history icon to retrieve previous code', 'info');
@@ -810,7 +861,7 @@ export const App: React.FC = () => {
     mutateState((prev) => ({
       ...prev,
       ...patchLangCode(prev, prev.lang, prevCode),
-    }), true);
+    }), true, true);
     pushToast('Retrieved last saved/submitted code', 'ok');
   }, [getLastRetrievableCode, mutateState, pushToast]);
 
@@ -834,7 +885,7 @@ export const App: React.FC = () => {
         cpp: (prev.cppMode ?? 'leetcode') === 'leetcode' ? cppSol : prev.code.cpp,
         python: (prev.pythonMode ?? 'leetcode') === 'leetcode' ? pySol : prev.code.python,
       },
-    }), true);
+    }), true, true);
     pushToast(`Detected: ${sig.inferredReason}`, 'ok');
   }, [mutateState, pushToast]);
 
@@ -860,7 +911,7 @@ export const App: React.FC = () => {
             ...(prev.lang === 'python' && (prev.pythonMode ?? 'leetcode') === 'leetcode' ? { python: pySol } : {}),
           },
         };
-      }, true);
+      }, true, true);
       setShowJavaSigModal(false);
       pushToast('Solution signature updated', 'ok');
     },
@@ -886,7 +937,7 @@ export const App: React.FC = () => {
           },
         ],
       };
-    }, true);
+    }, true, true);
     setSelectedCaseId(id);
     setConsoleTab('testcases');
   }, [mutateState]);
@@ -910,7 +961,7 @@ export const App: React.FC = () => {
           setSelectedCaseId(next[0]?.id ?? '');
         }
         return { ...prev, testcases: next };
-      }, true);
+      }, true, true);
     },
     [mutateState, selectedCaseId]
   );
@@ -920,7 +971,7 @@ export const App: React.FC = () => {
       mutateState((prev) => ({
         ...prev,
         testcases: prev.testcases.map((t) => (t.id === id ? { ...t, ...patch } : t)),
-      }));
+      }), false, true);
     },
     [mutateState]
   );
@@ -934,7 +985,7 @@ export const App: React.FC = () => {
           setSelectedCaseId(next[0]?.id ?? '');
         }
         return { ...prev, testcases: next };
-      }, true);
+      }, true, true);
     },
     [mutateState, selectedCaseId]
   );
@@ -955,8 +1006,8 @@ export const App: React.FC = () => {
         name: `Case ${idx + 1}`,
       }));
 
-      if (settingsRef.current.hideConsolePane) {
-        updateSettings({ hideConsolePane: false });
+      if (settingsRef.current.hideConsolePane || settingsRef.current.hideRightPane) {
+        updateSettings({ hideConsolePane: false, hideRightPane: false });
       }
       setConsoleTab('result');
       setIsRunning(true);
@@ -965,7 +1016,7 @@ export const App: React.FC = () => {
       setRunResult(null);
 
       try {
-        await persistNow(st, false);
+        await saveProblemState(st);
 
         const needsOracle = normalizedCases.some(
           (tc) => tc.expectedOutput.trim().length === 0 && tc.input.trim().length > 0
@@ -1022,7 +1073,7 @@ export const App: React.FC = () => {
         setRunStatusText('');
       }
     },
-    [getSubmittableCode, isEmbedded, isRunning, nonce, persistNow, pushToast, updateSettings]
+    [getSubmittableCode, isEmbedded, isRunning, nonce, pushToast, updateSettings]
   );
 
   const handleRunAll = useCallback(() => {
@@ -1626,12 +1677,16 @@ export const App: React.FC = () => {
       }
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (stateRef.current) void persistNow(stateRef.current, true, true);
+        if (stateRef.current) void persistNow(stateRef.current, true, true, true);
         return;
       }
       if (mod && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        updateSettings({ hideProblemPane: !settingsRef.current.hideProblemPane });
+        const nextHide = !settingsRef.current.hideProblemPane;
+        updateSettings({
+          hideProblemPane: nextHide,
+          ...(nextHide ? { hideRightPane: false } : {}),
+        });
         return;
       }
       if (mod && e.key === '`') {
@@ -1660,13 +1715,31 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleRunAll, handleSubmit, handleToggleTimer, persistNow, updateSettings]);
 
-  // Split resizers
+  // Split resizers — hide content cleanly past min width, snap to vertical reference rail on full collapse
   const handleVerticalResize = useCallback(
     (clientX: number) => {
       const rect = mainRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0) return;
-      const pct = ((clientX - rect.left) / rect.width) * 100;
-      updateSettings({ splitLeftPct: Math.min(72, Math.max(22, Math.round(pct * 10) / 10)) });
+      const leftPx = clientX - rect.left;
+      const rightPx = rect.right - clientX;
+      const pct = (leftPx / rect.width) * 100;
+      if (leftPx < 160 || pct < 14) {
+        if (!settingsRef.current.hideProblemPane || settingsRef.current.hideRightPane) {
+          updateSettings({ hideProblemPane: true, hideRightPane: false });
+        }
+        return;
+      }
+      if (rightPx < 180 || pct > 84) {
+        if (!settingsRef.current.hideRightPane || settingsRef.current.hideProblemPane) {
+          updateSettings({ hideRightPane: true, hideProblemPane: false });
+        }
+        return;
+      }
+      updateSettings({
+        hideProblemPane: false,
+        hideRightPane: false,
+        splitLeftPct: Math.min(82, Math.max(16, Math.round(pct * 10) / 10)),
+      });
     },
     [updateSettings]
   );
@@ -2021,24 +2094,92 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {settings.hideProblemPane && (
-        <button
-          type="button"
-          className="lf-btn lf-btn-sm lf-reopen-desc"
-          onClick={() => updateSettings({ hideProblemPane: false })}
-          title="Show problem description (Ctrl+B)"
-        >
-          <PanelLeftOpen size={12} />
-          <span>Show Problem</span>
-        </button>
-      )}
-
       <main className="lf-main" ref={mainRef}>
-        {!settings.hideProblemPane && (
+        {settings.hideProblemPane ? (
+          <>
+            <aside className="lf-collapsed-rail" aria-label="Problem panel tabs">
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'description' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('description');
+                }}
+                title="Open Description"
+              >
+                <FileText size={13} style={{ color: 'var(--accent)' }} />
+                <span>Description</span>
+              </button>
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'submissions' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('submissions');
+                }}
+                title="Open Submissions"
+              >
+                <History size={13} style={{ color: leftTab === 'submissions' ? 'var(--accent)' : undefined }} />
+                <span>Submissions</span>
+              </button>
+              {(problem.contestMaterials?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className={`lf-rail-tab${leftTab === 'materials' ? ' active' : ''}`}
+                  onClick={() => {
+                    updateSettings({
+                      hideProblemPane: false,
+                      hideRightPane: false,
+                      ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                    });
+                    setLeftTab('materials');
+                  }}
+                  title="Open Materials"
+                >
+                  <BookOpen size={13} style={{ color: 'var(--accent)' }} />
+                  <span>Materials</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'notes' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('notes');
+                }}
+                title="Open Notes"
+              >
+                <NotebookPen size={13} />
+                <span>Notes</span>
+              </button>
+            </aside>
+            <SplitResizer
+              direction="vertical"
+              onDrag={handleVerticalResize}
+              onReset={() =>
+                updateSettings({ hideProblemPane: false, hideRightPane: false, splitLeftPct: 44 })
+              }
+            />
+          </>
+        ) : (
           <>
             <ProblemPane
               problem={problem}
               widthPct={settings.splitLeftPct}
+              expanded={Boolean(settings.hideRightPane)}
+              narrow={settings.splitLeftPct <= 24}
               settings={settings}
               activeTab={leftTab}
               onTabChange={setLeftTab}
@@ -2050,25 +2191,30 @@ export const App: React.FC = () => {
                   ...prev,
                   lang,
                   ...patchLangCode(prev, lang, code),
-                }), true);
+                }), true, true);
                 pushToast('Restored submission code to editor', 'ok');
               }}
               notes={state.notes}
-              onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }))}
+              onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }), false, true)}
               onToggleTags={() => updateSettings({ showTags: !settings.showTags })}
-              onCollapsePane={() => updateSettings({ hideProblemPane: true })}
               onShare={() => void handleShareExtension()}
               onOpenAbout={() => setShowAbout(true)}
             />
             <SplitResizer
               direction="vertical"
               onDrag={handleVerticalResize}
-              onReset={() => updateSettings({ splitLeftPct: 44 })}
+              onReset={() =>
+                updateSettings({ hideProblemPane: false, hideRightPane: false, splitLeftPct: 44 })
+              }
             />
           </>
         )}
 
-        <div className="lf-right-col" ref={rightColRef}>
+        <div
+          className={`lf-right-col${!settings.hideProblemPane && settings.splitLeftPct >= 74 ? ' is-cramped' : ''}`}
+          ref={rightColRef}
+          style={settings.hideRightPane ? { display: 'none' } : undefined}
+        >
           <EditorPane
             lang={state.lang}
             code={activeEditorCode}
@@ -2115,7 +2261,11 @@ export const App: React.FC = () => {
             }
             activeTab={consoleTab}
             onTabChange={setConsoleTab}
-            signature={state.javaSignature}
+            signature={
+              supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
+                ? state.javaSignature
+                : null
+            }
             javaMappingHint={
               supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
                 ? formatReturnMappingHintForLang(state.javaSignature, state.lang)
@@ -2144,6 +2294,60 @@ export const App: React.FC = () => {
             }}
           />
         </div>
+
+        {settings.hideRightPane && (
+          <aside className="lf-collapsed-rail" aria-label="Code and testcase tabs">
+            <button
+              type="button"
+              className="lf-rail-tab"
+              onClick={() =>
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                })
+              }
+              title="Open Code editor"
+            >
+              <Code2 size={13} style={{ color: 'var(--green)' }} />
+              <span>Code</span>
+            </button>
+            <button
+              type="button"
+              className={`lf-rail-tab${consoleTab === 'testcases' ? ' active' : ''}`}
+              onClick={() => {
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  hideConsolePane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                });
+                setConsoleTab('testcases');
+              }}
+              title="Open Testcase panel"
+            >
+              <CheckSquare size={13} style={{ color: 'var(--green)' }} />
+              <span>Testcase</span>
+            </button>
+            <button
+              type="button"
+              className={`lf-rail-tab${consoleTab === 'result' ? ' active' : ''}`}
+              onClick={() => {
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  hideConsolePane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                });
+                setConsoleTab('result');
+              }}
+              title="Open Test Result panel"
+            >
+              <Terminal size={13} style={{ color: 'var(--green)' }} />
+              <span>Test Result</span>
+            </button>
+          </aside>
+        )}
       </main>
 
       {showJavaSigModal && state.javaSignature && (

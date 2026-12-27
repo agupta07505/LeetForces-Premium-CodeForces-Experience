@@ -49,6 +49,7 @@
     }
     const el = document.createElement('iframe');
     el.id = 'leetforces-profile-frame';
+    el.allow = 'clipboard-read; clipboard-write';
     el.src = chrome.runtime.getURL(
       `profile.html?nonce=${encodeURIComponent(nonce)}&handle=${encodeURIComponent(profileHandle)}&theme=${encodeURIComponent(activeTheme)}`
     );

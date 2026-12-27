@@ -306,6 +306,7 @@ import {
     }
     const el = document.createElement('iframe');
     el.id = 'leetforces-portal-frame';
+    el.allow = 'clipboard-read; clipboard-write';
     el.src = chrome.runtime.getURL(
       `portal.html?nonce=${encodeURIComponent(nonce)}&path=${encodeURIComponent(window.location.pathname)}&theme=${encodeURIComponent(activeTheme)}`
     );
