@@ -4,7 +4,6 @@ import katex from 'katex';
 import {
   BookOpen,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
@@ -29,6 +28,8 @@ import { SubmissionsTab } from './SubmissionsTab';
 interface ProblemPaneProps {
   problem: ProblemData;
   widthPct: number;
+  expanded?: boolean;
+  narrow?: boolean;
   settings: UserSettings;
   activeTab: 'description' | 'submissions' | 'materials' | 'notes';
   onTabChange: (tab: 'description' | 'submissions' | 'materials' | 'notes') => void;
@@ -39,7 +40,6 @@ interface ProblemPaneProps {
   notes: string;
   onNotesChange: (next: string) => void;
   onToggleTags: () => void;
-  onCollapsePane: () => void;
   onShare: () => void;
   onOpenAbout: () => void;
 }
@@ -114,6 +114,8 @@ const MathSection: React.FC<{ html: string }> = ({ html }) => {
 export const ProblemPane: React.FC<ProblemPaneProps> = ({
   problem,
   widthPct,
+  expanded,
+  narrow,
   settings,
   activeTab,
   onTabChange,
@@ -124,7 +126,6 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
   notes,
   onNotesChange,
   onToggleTags,
-  onCollapsePane,
   onShare,
   onOpenAbout,
 }) => {
@@ -133,8 +134,12 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
 
   return (
     <section
-      className="lf-panel lf-panel-problem"
-      style={{ width: `${widthPct}%`, flex: `0 0 ${widthPct}%` }}
+      className={`lf-panel lf-panel-problem${narrow && !expanded ? ' is-cramped' : ''}`}
+      style={
+        expanded
+          ? { flex: '1 1 0', width: 'auto' }
+          : { width: `${widthPct}%`, flex: `0 0 ${widthPct}%` }
+      }
     >
       <div className="lf-tabbar">
         <div className="lf-tabs">
@@ -196,16 +201,6 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
               <span>Sync</span>
             </button>
           )}
-          <button
-            type="button"
-            className="lf-btn lf-btn-icon"
-            style={{ width: 26, height: 26 }}
-            onClick={onCollapsePane}
-            title="Collapse panel (Ctrl+B)"
-            aria-label="Collapse panel"
-          >
-            <ChevronLeft size={15} />
-          </button>
         </div>
       </div>
 

@@ -632,6 +632,9 @@ export const SettingsApp: React.FC = () => {
 
               <div className="lf-setting-card">
                 <h4>Default Solution Mode (New Problems)</h4>
+                <p style={{ margin: '0 0 10px', fontSize: 12, color: 'var(--text-secondary)' }}>
+                  Classic mode reads raw stdin/stdout directly (recommended — eliminates input/output type guessing errors).
+                </p>
                 <div className="lf-form-grid">
                   <div className="lf-field">
                     <label>Java</label>
@@ -641,8 +644,8 @@ export const SettingsApp: React.FC = () => {
                       value={settings.defaultJavaMode}
                       onChange={(e) => void update({ defaultJavaMode: e.target.value as JavaEditorMode })}
                     >
+                      <option value="classic">Classic Codeforces (Main.java · stdin/stdout)</option>
                       <option value="leetcode">LeetCode-style (class Solution)</option>
-                      <option value="classic">Classic Codeforces (Main.java)</option>
                     </select>
                   </div>
                   <div className="lf-field">
@@ -650,11 +653,11 @@ export const SettingsApp: React.FC = () => {
                     <select
                       className="lf-select"
                       style={{ height: 32 }}
-                      value={settings.defaultCppMode ?? 'leetcode'}
+                      value={settings.defaultCppMode ?? 'classic'}
                       onChange={(e) => void update({ defaultCppMode: e.target.value as JavaEditorMode })}
                     >
+                      <option value="classic">Classic Codeforces (main() · cin/cout)</option>
                       <option value="leetcode">LeetCode-style (class Solution)</option>
-                      <option value="classic">Classic Codeforces (main())</option>
                     </select>
                   </div>
                   <div className="lf-field">
@@ -662,11 +665,11 @@ export const SettingsApp: React.FC = () => {
                     <select
                       className="lf-select"
                       style={{ height: 32 }}
-                      value={settings.defaultPythonMode ?? 'leetcode'}
+                      value={settings.defaultPythonMode ?? 'classic'}
                       onChange={(e) => void update({ defaultPythonMode: e.target.value as JavaEditorMode })}
                     >
+                      <option value="classic">Classic Codeforces (script · stdin/stdout)</option>
                       <option value="leetcode">LeetCode-style (class Solution)</option>
-                      <option value="classic">Classic Codeforces (script)</option>
                     </select>
                   </div>
                 </div>

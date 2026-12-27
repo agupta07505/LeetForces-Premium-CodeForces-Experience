@@ -879,6 +879,7 @@ a:hover {
   min-width: 0;
   padding: 6px;
   gap: 0;
+  overflow: hidden;
   background: var(--bg-canvas);
 }
 
@@ -901,6 +902,26 @@ a:hover {
   min-width: 0;
   min-height: 0;
   gap: 0;
+  overflow: hidden;
+}
+
+/* Suppress scrollbars cleanly while squeezing either pane toward collapse */
+.lf-right-col.is-cramped .lf-console-body,
+.lf-panel-problem.is-cramped .lf-scroll-body {
+  overflow-x: hidden !important;
+  scrollbar-width: none;
+}
+
+.lf-right-col.is-cramped .lf-console-body::-webkit-scrollbar,
+.lf-panel-problem.is-cramped .lf-scroll-body::-webkit-scrollbar,
+.lf-right-col.is-cramped .monaco-editor .scrollbar {
+  display: none !important;
+}
+
+.lf-right-col.is-cramped .lf-editor-toolbar,
+.lf-right-col.is-cramped .lf-editor-footer,
+.lf-panel-problem.is-cramped .lf-prob-footer {
+  overflow: hidden;
 }
 
 /* Resizers */
@@ -973,7 +994,9 @@ a:hover {
   align-items: center;
   gap: 2px;
   height: 100%;
-  overflow-x: auto;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
 }
 
 .lf-tab {
@@ -1349,8 +1372,10 @@ a:hover {
 .lf-monaco-wrap {
   flex: 1 1 0;
   min-height: 0;
+  min-width: 0;
   width: 100%;
   position: relative;
+  overflow: hidden;
 }
 
 .lf-preview-drawer {
@@ -1388,6 +1413,7 @@ a:hover {
 .lf-console-body {
   flex: 1 1 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 12px 14px;
 }
 
@@ -1823,13 +1849,68 @@ a:hover {
   font-size: 12.5px;
 }
 
-/* Reopen floating pill when problem pane is collapsed */
-.lf-reopen-desc {
-  position: fixed;
-  left: 10px;
-  top: 58px;
-  z-index: 20;
-  box-shadow: var(--shadow-toast);
+/* LeetCode-style slim vertical reference rail when either split pane is fully collapsed */
+.lf-collapsed-rail {
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 2px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  user-select: none;
+}
+
+.lf-rail-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 28px;
+  padding: 10px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lf-rail-tab + .lf-rail-tab::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  background: var(--border);
+}
+
+.lf-rail-tab span {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.lf-rail-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.lf-rail-tab.active {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 /* Toasts — Top-Right Premium Notification Cards */
@@ -1987,7 +2068,8 @@ a:hover {
     flex: 0 0 auto !important;
     max-height: 46vh;
   }
-  .lf-resizer-v {
+  .lf-resizer-v,
+  .lf-collapsed-rail {
     display: none;
   }
   .lf-right-col {

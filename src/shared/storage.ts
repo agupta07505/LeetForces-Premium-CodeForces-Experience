@@ -34,15 +34,16 @@ export const DEFAULT_SETTINGS: UserSettings = {
   wandboxUrl: 'https://wandbox.org/api/compile.json',
   cfHandle: '',
   defaultLang: 'java',
-  defaultJavaMode: 'leetcode',
-  defaultCppMode: 'leetcode',
-  defaultPythonMode: 'leetcode',
+  defaultJavaMode: 'classic',
+  defaultCppMode: 'classic',
+  defaultPythonMode: 'classic',
   fsSyncEnabled: true,
   fsSyncMode: 'browser-fs',
   customTemplates: [],
   splitLeftPct: 44,
   splitConsolePct: 34,
   hideProblemPane: false,
+  hideRightPane: false,
   hideConsolePane: false,
   autoPauseTimerOnAC: true,
   showTimer: true,
@@ -134,17 +135,29 @@ export async function loadSettings(): Promise<UserSettings> {
     const data = await chrome.storage.local.get(SETTINGS_KEY);
     const saved = data[SETTINGS_KEY] as Partial<UserSettings> | undefined;
     if (!saved) {
-      const initial: UserSettings = { ...DEFAULT_SETTINGS, themeDefaultedLightV2: true };
+      const initial: UserSettings = {
+        ...DEFAULT_SETTINGS,
+        themeDefaultedLightV2: true,
+        classicDefaultedV21: true,
+      };
       await saveSettings(initial);
       return initial;
     }
-    if (!saved.themeDefaultedLightV2) {
+    if (!saved.themeDefaultedLightV2 || !saved.classicDefaultedV21) {
       const migrated: UserSettings = {
         ...DEFAULT_SETTINGS,
         ...saved,
-        theme: 'light',
-        editorTheme: 'sync',
-        themeDefaultedLightV2: true,
+        ...(!saved.themeDefaultedLightV2
+          ? { theme: 'light' as const, editorTheme: 'sync' as const, themeDefaultedLightV2: true }
+          : {}),
+        ...(!saved.classicDefaultedV21
+          ? {
+              defaultJavaMode: 'classic' as const,
+              defaultCppMode: 'classic' as const,
+              defaultPythonMode: 'classic' as const,
+              classicDefaultedV21: true,
+            }
+          : {}),
       };
       await saveSettings(migrated);
       return migrated;
@@ -212,8 +225,8 @@ export function createInitialProblemState(
   const pythonClassicCode = getDefaultTemplate('python').code;
   const jsCode = getDefaultTemplate('javascript').code;
   const diff = getDifficultyInfo(problem.rating);
-  const cppMode = settings.defaultCppMode ?? 'leetcode';
-  const pythonMode = settings.defaultPythonMode ?? 'leetcode';
+  const cppMode = settings.defaultCppMode ?? 'classic';
+  const pythonMode = settings.defaultPythonMode ?? 'classic';
 
   return {
     problemKey: problem.key,

@@ -2,11 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
+  CheckSquare,
+  Code2,
   ExternalLink,
+  FileText,
+  History,
   Info,
   Loader2,
-  PanelLeftOpen,
+  NotebookPen,
+  Terminal,
   X,
   XCircle,
 } from 'lucide-react';
@@ -50,8 +56,8 @@ import {
 
 function getLangMode(st: ProblemState, lang: SupportedLang): JavaEditorMode {
   if (lang === 'java') return st.javaMode;
-  if (lang === 'cpp') return st.cppMode ?? 'leetcode';
-  if (lang === 'python') return st.pythonMode ?? 'leetcode';
+  if (lang === 'cpp') return st.cppMode ?? 'classic';
+  if (lang === 'python') return st.pythonMode ?? 'classic';
   return 'classic';
 }
 
@@ -60,12 +66,12 @@ function getLangCode(st: ProblemState, lang: SupportedLang): string {
     return st.javaMode === 'leetcode' ? st.javaSolutionCode : st.javaClassicCode;
   }
   if (lang === 'cpp') {
-    return (st.cppMode ?? 'leetcode') === 'leetcode'
+    return (st.cppMode ?? 'classic') === 'leetcode'
       ? (st.cppSolutionCode ?? st.code.cpp)
       : (st.cppClassicCode ?? st.code.cpp);
   }
   if (lang === 'python') {
-    return (st.pythonMode ?? 'leetcode') === 'leetcode'
+    return (st.pythonMode ?? 'classic') === 'leetcode'
       ? (st.pythonSolutionCode ?? st.code.python)
       : (st.pythonClassicCode ?? st.code.python);
   }
@@ -79,12 +85,12 @@ function patchLangCode(prev: ProblemState, lang: SupportedLang, code: string): P
       : { javaClassicCode: code, code: { ...prev.code, java: code } };
   }
   if (lang === 'cpp') {
-    return (prev.cppMode ?? 'leetcode') === 'leetcode'
+    return (prev.cppMode ?? 'classic') === 'leetcode'
       ? { cppSolutionCode: code, code: { ...prev.code, cpp: code } }
       : { cppClassicCode: code, code: { ...prev.code, cpp: code } };
   }
   if (lang === 'python') {
-    return (prev.pythonMode ?? 'leetcode') === 'leetcode'
+    return (prev.pythonMode ?? 'classic') === 'leetcode'
       ? { pythonSolutionCode: code, code: { ...prev.code, python: code } }
       : { pythonClassicCode: code, code: { ...prev.code, python: code } };
   }
@@ -408,10 +414,10 @@ export const App: React.FC = () => {
           rating: pdata.rating ?? existing.rating,
           selectedCompiler: nextComp,
           javaSignature: sig,
-          cppMode: existing.cppMode ?? (cppHasCustom ? 'classic' : (loadedSettings.defaultCppMode ?? 'leetcode')),
+          cppMode: existing.cppMode ?? (cppHasCustom ? 'classic' : (loadedSettings.defaultCppMode ?? 'classic')),
           cppSolutionCode: existing.cppSolutionCode ?? generateCppSolutionTemplate(sig),
           cppClassicCode: existing.cppClassicCode ?? (existing.code.cpp || getDefaultTemplate('cpp').code),
-          pythonMode: existing.pythonMode ?? (pyHasCustom ? 'classic' : (loadedSettings.defaultPythonMode ?? 'leetcode')),
+          pythonMode: existing.pythonMode ?? (pyHasCustom ? 'classic' : (loadedSettings.defaultPythonMode ?? 'classic')),
           pythonSolutionCode: existing.pythonSolutionCode ?? generatePythonSolutionTemplate(sig),
           pythonClassicCode: existing.pythonClassicCode ?? (existing.code.python || getDefaultTemplate('python').code),
         };
@@ -1000,8 +1006,8 @@ export const App: React.FC = () => {
         name: `Case ${idx + 1}`,
       }));
 
-      if (settingsRef.current.hideConsolePane) {
-        updateSettings({ hideConsolePane: false });
+      if (settingsRef.current.hideConsolePane || settingsRef.current.hideRightPane) {
+        updateSettings({ hideConsolePane: false, hideRightPane: false });
       }
       setConsoleTab('result');
       setIsRunning(true);
@@ -1676,7 +1682,11 @@ export const App: React.FC = () => {
       }
       if (mod && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        updateSettings({ hideProblemPane: !settingsRef.current.hideProblemPane });
+        const nextHide = !settingsRef.current.hideProblemPane;
+        updateSettings({
+          hideProblemPane: nextHide,
+          ...(nextHide ? { hideRightPane: false } : {}),
+        });
         return;
       }
       if (mod && e.key === '`') {
@@ -1705,13 +1715,31 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleRunAll, handleSubmit, handleToggleTimer, persistNow, updateSettings]);
 
-  // Split resizers
+  // Split resizers — hide content cleanly past min width, snap to vertical reference rail on full collapse
   const handleVerticalResize = useCallback(
     (clientX: number) => {
       const rect = mainRef.current?.getBoundingClientRect();
       if (!rect || rect.width <= 0) return;
-      const pct = ((clientX - rect.left) / rect.width) * 100;
-      updateSettings({ splitLeftPct: Math.min(72, Math.max(22, Math.round(pct * 10) / 10)) });
+      const leftPx = clientX - rect.left;
+      const rightPx = rect.right - clientX;
+      const pct = (leftPx / rect.width) * 100;
+      if (leftPx < 160 || pct < 14) {
+        if (!settingsRef.current.hideProblemPane || settingsRef.current.hideRightPane) {
+          updateSettings({ hideProblemPane: true, hideRightPane: false });
+        }
+        return;
+      }
+      if (rightPx < 180 || pct > 84) {
+        if (!settingsRef.current.hideRightPane || settingsRef.current.hideProblemPane) {
+          updateSettings({ hideRightPane: true, hideProblemPane: false });
+        }
+        return;
+      }
+      updateSettings({
+        hideProblemPane: false,
+        hideRightPane: false,
+        splitLeftPct: Math.min(82, Math.max(16, Math.round(pct * 10) / 10)),
+      });
     },
     [updateSettings]
   );
@@ -2066,24 +2094,92 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {settings.hideProblemPane && (
-        <button
-          type="button"
-          className="lf-btn lf-btn-sm lf-reopen-desc"
-          onClick={() => updateSettings({ hideProblemPane: false })}
-          title="Show problem description (Ctrl+B)"
-        >
-          <PanelLeftOpen size={12} />
-          <span>Show Problem</span>
-        </button>
-      )}
-
       <main className="lf-main" ref={mainRef}>
-        {!settings.hideProblemPane && (
+        {settings.hideProblemPane ? (
+          <>
+            <aside className="lf-collapsed-rail" aria-label="Problem panel tabs">
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'description' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('description');
+                }}
+                title="Open Description"
+              >
+                <FileText size={13} style={{ color: 'var(--accent)' }} />
+                <span>Description</span>
+              </button>
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'submissions' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('submissions');
+                }}
+                title="Open Submissions"
+              >
+                <History size={13} style={{ color: leftTab === 'submissions' ? 'var(--accent)' : undefined }} />
+                <span>Submissions</span>
+              </button>
+              {(problem.contestMaterials?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className={`lf-rail-tab${leftTab === 'materials' ? ' active' : ''}`}
+                  onClick={() => {
+                    updateSettings({
+                      hideProblemPane: false,
+                      hideRightPane: false,
+                      ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                    });
+                    setLeftTab('materials');
+                  }}
+                  title="Open Materials"
+                >
+                  <BookOpen size={13} style={{ color: 'var(--accent)' }} />
+                  <span>Materials</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className={`lf-rail-tab${leftTab === 'notes' ? ' active' : ''}`}
+                onClick={() => {
+                  updateSettings({
+                    hideProblemPane: false,
+                    hideRightPane: false,
+                    ...(settings.splitLeftPct < 24 ? { splitLeftPct: 44 } : {}),
+                  });
+                  setLeftTab('notes');
+                }}
+                title="Open Notes"
+              >
+                <NotebookPen size={13} />
+                <span>Notes</span>
+              </button>
+            </aside>
+            <SplitResizer
+              direction="vertical"
+              onDrag={handleVerticalResize}
+              onReset={() =>
+                updateSettings({ hideProblemPane: false, hideRightPane: false, splitLeftPct: 44 })
+              }
+            />
+          </>
+        ) : (
           <>
             <ProblemPane
               problem={problem}
               widthPct={settings.splitLeftPct}
+              expanded={Boolean(settings.hideRightPane)}
+              narrow={settings.splitLeftPct <= 24}
               settings={settings}
               activeTab={leftTab}
               onTabChange={setLeftTab}
@@ -2101,19 +2197,24 @@ export const App: React.FC = () => {
               notes={state.notes}
               onNotesChange={(notes) => mutateState((prev) => ({ ...prev, notes }), false, true)}
               onToggleTags={() => updateSettings({ showTags: !settings.showTags })}
-              onCollapsePane={() => updateSettings({ hideProblemPane: true })}
               onShare={() => void handleShareExtension()}
               onOpenAbout={() => setShowAbout(true)}
             />
             <SplitResizer
               direction="vertical"
               onDrag={handleVerticalResize}
-              onReset={() => updateSettings({ splitLeftPct: 44 })}
+              onReset={() =>
+                updateSettings({ hideProblemPane: false, hideRightPane: false, splitLeftPct: 44 })
+              }
             />
           </>
         )}
 
-        <div className="lf-right-col" ref={rightColRef}>
+        <div
+          className={`lf-right-col${!settings.hideProblemPane && settings.splitLeftPct >= 74 ? ' is-cramped' : ''}`}
+          ref={rightColRef}
+          style={settings.hideRightPane ? { display: 'none' } : undefined}
+        >
           <EditorPane
             lang={state.lang}
             code={activeEditorCode}
@@ -2123,7 +2224,6 @@ export const App: React.FC = () => {
             showMainPreview={showMainPreview}
             syncStatus={syncStatus}
             canRetrieveLastCode={Boolean(getLastRetrievableCode(state, state.lang))}
-            contestMaterials={problem.contestMaterials}
             onCloseMainPreview={() => setShowMainPreview(false)}
             onLangChange={handleLangChange}
             onCodeChange={handleCodeChange}
@@ -2161,7 +2261,11 @@ export const App: React.FC = () => {
             }
             activeTab={consoleTab}
             onTabChange={setConsoleTab}
-            signature={state.javaSignature}
+            signature={
+              supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
+                ? state.javaSignature
+                : null
+            }
             javaMappingHint={
               supportsLeetCodeMode(state.lang) && getLangMode(state, state.lang) === 'leetcode'
                 ? formatReturnMappingHintForLang(state.javaSignature, state.lang)
@@ -2190,6 +2294,60 @@ export const App: React.FC = () => {
             }}
           />
         </div>
+
+        {settings.hideRightPane && (
+          <aside className="lf-collapsed-rail" aria-label="Code and testcase tabs">
+            <button
+              type="button"
+              className="lf-rail-tab"
+              onClick={() =>
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                })
+              }
+              title="Open Code editor"
+            >
+              <Code2 size={13} style={{ color: 'var(--green)' }} />
+              <span>Code</span>
+            </button>
+            <button
+              type="button"
+              className={`lf-rail-tab${consoleTab === 'testcases' ? ' active' : ''}`}
+              onClick={() => {
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  hideConsolePane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                });
+                setConsoleTab('testcases');
+              }}
+              title="Open Testcase panel"
+            >
+              <CheckSquare size={13} style={{ color: 'var(--green)' }} />
+              <span>Testcase</span>
+            </button>
+            <button
+              type="button"
+              className={`lf-rail-tab${consoleTab === 'result' ? ' active' : ''}`}
+              onClick={() => {
+                updateSettings({
+                  hideRightPane: false,
+                  hideProblemPane: false,
+                  hideConsolePane: false,
+                  ...(settings.splitLeftPct > 76 ? { splitLeftPct: 50 } : {}),
+                });
+                setConsoleTab('result');
+              }}
+              title="Open Test Result panel"
+            >
+              <Terminal size={13} style={{ color: 'var(--green)' }} />
+              <span>Test Result</span>
+            </button>
+          </aside>
+        )}
       </main>
 
       {showJavaSigModal && state.javaSignature && (

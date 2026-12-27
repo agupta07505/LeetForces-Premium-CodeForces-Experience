@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Code2, ExternalLink, History, RotateCcw } from 'lucide-react';
+import { Code2, ExternalLink, History, RotateCcw } from 'lucide-react';
 import { monaco, setupMonaco } from '../monacoSetup';
 import type {
-  ContestMaterial,
   JavaEditorMode,
   JavaSignature,
   SupportedLang,
@@ -21,7 +20,6 @@ interface EditorPaneProps {
   showMainPreview: boolean;
   syncStatus: SyncStatus;
   canRetrieveLastCode: boolean;
-  contestMaterials?: ContestMaterial[];
   onCloseMainPreview: () => void;
   onLangChange: (lang: SupportedLang) => void;
   onCodeChange: (code: string) => void;
@@ -40,7 +38,6 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
   showMainPreview,
   syncStatus,
   canRetrieveLastCode,
-  contestMaterials,
   onCloseMainPreview,
   onLangChange,
   onCodeChange,
@@ -56,18 +53,6 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
   onCodeChangeRef.current = onCodeChange;
 
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
-  const [materialsOpen, setMaterialsOpen] = useState(false);
-  const materialsRef = useRef<HTMLDivElement | null>(null);
-  const materials = contestMaterials ?? [];
-
-  useEffect(() => {
-    if (!materialsOpen) return;
-    const onDown = (ev: MouseEvent) => {
-      if (!materialsRef.current?.contains(ev.target as Node)) setMaterialsOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [materialsOpen]);
 
   const effectiveMonacoTheme = useMemo(() => {
     if (settings.editorTheme === 'sync') {
@@ -208,70 +193,6 @@ export const EditorPane: React.FC<EditorPaneProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          {materials.length > 0 && (
-            <div ref={materialsRef} style={{ position: 'relative' }}>
-              <button
-                type="button"
-                className="lf-btn lf-btn-sm"
-                onClick={() => setMaterialsOpen((v) => !v)}
-                title="Open contest announcement or tutorials"
-                aria-expanded={materialsOpen}
-                style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)' }}
-              >
-                <BookOpen size={12} />
-                <span className="lf-hide-mobile">Materials</span>
-              </button>
-              {materialsOpen && (
-                <div
-                  role="menu"
-                  style={{
-                    position: 'absolute',
-                    top: 'calc(100% + 4px)',
-                    right: 0,
-                    minWidth: 196,
-                    padding: 6,
-                    borderRadius: 10,
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-panel)',
-                    boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
-                    zIndex: 60,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 2,
-                  }}
-                >
-                  {materials.map((m) => (
-                    <a
-                      key={m.url}
-                      href={m.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      role="menuitem"
-                      onClick={() => setMaterialsOpen(false)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8,
-                        padding: '7px 10px',
-                        borderRadius: 7,
-                        fontSize: 12.5,
-                        fontWeight: 500,
-                        color: 'var(--text-primary)',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {m.title}
-                      </span>
-                      <ExternalLink size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
           {settings.showOpenInCFButton && (
             <button
               type="button"

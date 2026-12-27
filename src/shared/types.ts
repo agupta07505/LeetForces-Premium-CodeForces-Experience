@@ -282,6 +282,7 @@ export interface UserSettings {
   splitLeftPct: number;
   splitConsolePct: number;
   hideProblemPane: boolean;
+  hideRightPane?: boolean;
   hideConsolePane: boolean;
   autoPauseTimerOnAC: boolean;
   showTimer: boolean;
@@ -296,6 +297,7 @@ export interface UserSettings {
   githubRepoPrivate: boolean;
   githubOnlyAC: boolean;
   themeDefaultedLightV2?: boolean;
+  classicDefaultedV21?: boolean;
 }
 
 export type SyncStatus =
