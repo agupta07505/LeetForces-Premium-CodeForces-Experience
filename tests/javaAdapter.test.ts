@@ -369,4 +369,61 @@ function makeProblem(partial: Partial<ProblemData>): ProblemData {
   assert.equal(inferJavaSignature(pWeird).mode, 'io');
 }
 
+// 15. 61A Ultra-Fast Mathematician, two ints guard (2 \n 11), huge int (10^100), variable-length t widening, multi-line output mismatch
+{
+  // 61A: two equal-length binary strings without explicit "two strings" phrasing
+  const p61 = makeProblem({
+    rawInputSpecText: 'There are two lines in each input. Each of them contains a single number.',
+    samples: [{ id: 's1', name: 'S1', input: '1010100\n0100101', expectedOutput: '1110001', isSample: true }],
+  });
+  const sig61 = inferJavaSignature(p61);
+  assert.deepEqual(sig61.params.map((x) => x.type), ['String', 'String']);
+  assert.equal(sig61.returnType, 'String');
+
+  // Statement explicitly says "two integers" -> 2 \n 11 MUST stay (int, int), not (int, String)
+  const pTwoInts = makeProblem({
+    rawInputSpecText: 'The input contains two integers n and m on separate lines.',
+    samples: [{ id: 's1', name: 'S1', input: '2\n11', expectedOutput: '13', isSample: true }],
+  });
+  assert.deepEqual(inferJavaSignature(pTwoInts).params.map((x) => x.type), ['int', 'int']);
+
+  // Huge integer constraint (1 <= n <= 10^100) -> String instead of overflowing int/long
+  const pHuge = makeProblem({
+    rawInputSpecText: 'Single integer n (1 <= n <= 10^{100}).',
+    samples: [{ id: 's1', name: 'S1', input: '123', expectedOutput: '6', isSample: true }],
+  });
+  assert.deepEqual(inferJavaSignature(pHuge).params.map((x) => x.type), ['String']);
+
+  // Multi-testcase variable-length: testcase 2 forces long[] widening!
+  const pVarLong = makeProblem({
+    rawInputSpecText: 'The first line contains the number of test cases t. Each test case has n followed by n integers.',
+    samples: [
+      {
+        id: 's1',
+        name: 'S1',
+        input: '2\n3\n1 2 3\n2\n1000000000000 5',
+        expectedOutput: '6\n1000000000005',
+        isSample: true,
+      },
+    ],
+  });
+  assert.deepEqual(inferJavaSignature(pVarLong).params.map((x) => x.type), ['int', 'long[]']);
+
+  // Multi-testcase where output line count != t -> safe fallback to io mode
+  const pOutMismatch = makeProblem({
+    rawInputSpecText: 'The first line contains the number of test cases t. Each test case has an integer n.',
+    samples: [{ id: 's1', name: 'S1', input: '2\n1\n2', expectedOutput: 'a\nb\nc', isSample: true }],
+  });
+  assert.equal(inferJavaSignature(pOutMismatch).mode, 'io');
+
+  // Single-testcase multi-line output where Sample 2 has 2 tokens on a line -> must NOT assume int[]
+  const pOutShape = makeProblem({
+    samples: [
+      { id: 's1', name: 'S1', input: '1', expectedOutput: '1\n2', isSample: true },
+      { id: 's2', name: 'S2', input: '2', expectedOutput: '1 2\n3 4', isSample: true },
+    ],
+  });
+  assert.equal(inferJavaSignature(pOutShape).returnType, 'String');
+}
+
 console.log('ALL javaAdapter tests passed!');

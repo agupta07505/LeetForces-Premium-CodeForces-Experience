@@ -38,10 +38,12 @@ const FLOAT_REGEX = /^[+-]?(?:\d+\.\d+|\d+[eE][+-]?\d+|\d+\.\d+[eE][+-]?\d+)$/;
 
 interface InputSpecHints {
   preferLong: boolean;
+  expectsHugeIntString: boolean;
   expectsSingleString: boolean;
   expectsTwoStrings: boolean;
   expectsNAndString: boolean;
   expectsNStrings: boolean;
+  expectsTwoIntegers: boolean;
   expectsChar: boolean;
   expectsDouble: boolean;
 }
@@ -54,16 +56,28 @@ function isPlainInt64(tok: string): boolean {
   return INT_REGEX.test(tok) && !hasLeadingZeroDigits(tok) && isInt64(tok);
 }
 
+function inputMentionsHugeInt(inputSpecText: string): boolean {
+  const text = inputSpecText.replace(/\s+/g, ' ');
+  return /10\s*\^?\s*\{?\s*(?:[2-9]\d|\d{3,})\s*\}?/.test(text);
+}
+
 function analyzeInputSpecHints(inputSpecText: string): InputSpecHints {
   const lower = inputSpecText.replace(/\s+/g, ' ').toLowerCase();
+  const expectsTwoIntegers =
+    /\btwo\s+(?:positive\s+|non-negative\s+)?integers?\b/.test(lower) ||
+    /\bsecond\s+line\s+contains\s+(?:a\s+|an\s+|one\s+|the\s+)?(?:single\s+|positive\s+)?integer\b/.test(
+      lower
+    );
   const expectsTwoStrings =
     /\btwo\s+(?:non-empty\s+|binary\s+)?strings?\b/.test(lower) ||
-    /\bstrings?\s+\$?[a-z]\$?\s+and\s+\$?[a-z]\$?\b/.test(lower);
+    /\bstrings?\s+\$?[a-z]\$?\s+and\s+\$?[a-z]\$?\b/.test(lower) ||
+    (/\btwo\s+lines\b/.test(lower) && /\b(?:binary|digits?|zeros?\s+and\s+ones?|'0'\s+and\s+'1')\b/.test(lower));
   const expectsNStrings =
     /\b\$?n\$?\s+(?:lines?|strings?|words?|names?)\b/.test(lower) &&
     /\b(?:strings?|words?|team|names?)\b/.test(lower);
   const expectsNAndString =
     !expectsNStrings &&
+    !expectsTwoIntegers &&
     /\binteger\s+\$?n\$?\b/.test(lower) &&
     /\b(?:binary\s+string|digit\s+string|string\s+(?:of\s+length\s+\$?n\$?|consisting|composed|made|containing)|length\s+\$?n\$?\s+string|string\s+\$?s\$?)\b/.test(
       lower
@@ -80,10 +94,12 @@ function analyzeInputSpecHints(inputSpecText: string): InputSpecHints {
 
   return {
     preferLong: inputMentionsLongNumbers(inputSpecText),
+    expectsHugeIntString: inputMentionsHugeInt(inputSpecText),
     expectsSingleString,
     expectsTwoStrings,
     expectsNAndString,
     expectsNStrings,
+    expectsTwoIntegers,
     expectsChar,
     expectsDouble,
   };
@@ -213,10 +229,15 @@ function inferOutputType(
 
     if (allSingleToken) {
       if (allTokens.every((tok) => INT_REGEX.test(tok))) {
+        const lowerOut = outputSpecText.toLowerCase();
+        const outMentionsString =
+          /\b(?:binary\s+string|string\s+of\s+digits|corresponding\s+answer|without\s+spaces|digits?\s*['"‘’“”]?[01]['"‘’“”]?\s*(?:and|or|,)\s*['"‘’“”]?[01]['"‘’“”]?|leading\s+zeros?)\b/.test(
+            lowerOut
+          );
         const hasLeadingZero = allTokens.some(hasLeadingZeroDigits);
         const needsLong = allTokens.some((tok) => !isSafeInt32(tok));
         const validInt64 = allTokens.every((tok) => isInt64(tok));
-        if (!hasLeadingZero && validInt64) {
+        if (!hasLeadingZero && !outMentionsString && validInt64) {
           return {
             returnType: needsLong ? 'long' : 'int',
             booleanTrue: 'true',
@@ -287,11 +308,11 @@ function inferOutputType(
     };
   }
 
-  // Multi-line output for single testcase
+  // Multi-line output for single testcase — inspect ALL samples (not just outputs[0])
   if (!hasTestCases && outputs.length > 0) {
-    const out1Lines = splitNonEmptyLines(outputs[0]);
-    if (out1Lines.every((l) => splitTokens(l).length === 1)) {
-      const allToks = out1Lines.flatMap(splitTokens);
+    const allOutLines = outputs.flatMap((o) => splitNonEmptyLines(o));
+    if (allOutLines.length > 0 && allOutLines.every((l) => splitTokens(l).length === 1)) {
+      const allToks = allOutLines.flatMap(splitTokens);
       if (allToks.every((t) => isPlainInt64(t))) {
         return {
           returnType: allToks.some((t) => !isSafeInt32(t)) ? 'long[]' : 'int[]',
@@ -309,6 +330,7 @@ function inferOutputType(
     }
   }
 
+  // Multi-testcase with inconsistent line counts per case -> fall back to io instead of corrupting output
   return {
     returnType: 'String',
     booleanTrue: 'true',
@@ -448,12 +470,14 @@ function inferCaseParams(
     const row = tokRows[0];
     if (row.length === 1) {
       const tok = row[0];
-      // Statement explicitly says string, or leading zero (e.g. 96A "001001"), never parse as int!
-      if (hints.expectsSingleString || hasLeadingZeroDigits(tok)) {
+      // Statement explicitly says string, huge int (>= 10^20), or leading zero (e.g. 96A "001001"), never parse as int!
+      if (hints.expectsSingleString || hints.expectsHugeIntString || hasLeadingZeroDigits(tok)) {
         return {
           params: [{ name: 's', type: 'String', readMode: 'scalar' }],
           reason: hasLeadingZeroDigits(tok)
             ? 'Detected digit/binary string with leading zeros.'
+            : hints.expectsHugeIntString
+            ? 'Detected huge integer constraint (>= 10^20) — using String.'
             : 'Detected single string input from statement.',
         };
       }
@@ -511,11 +535,22 @@ function inferCaseParams(
     const r0 = tokRows[0];
     const r1 = tokRows[1];
 
-    // 2e (checked first!): two strings on separate lines — e.g. binary/digit strings "1010\n0101"
+    // 2e (checked first!): two strings on separate lines — e.g. binary/digit strings "1010\n0101" or 61A "1010100\n0100101"
+    const bothEqualLengthBinary =
+      r0.length === 1 &&
+      r1.length === 1 &&
+      r0[0].length >= 2 &&
+      r0[0].length === r1[0].length &&
+      /^[01]+$/.test(r0[0]) &&
+      /^[01]+$/.test(r1[0]) &&
+      !hints.expectsTwoIntegers;
     if (
       r0.length === 1 &&
       r1.length === 1 &&
-      (hints.expectsTwoStrings || (!isPlainInt64(r0[0]) && !isPlainInt64(r1[0])))
+      (hints.expectsTwoStrings ||
+        bothEqualLengthBinary ||
+        hints.expectsHugeIntString ||
+        (!isPlainInt64(r0[0]) && !isPlainInt64(r1[0])))
     ) {
       return {
         params: [
@@ -554,7 +589,7 @@ function inferCaseParams(
         const isDigitString =
           hasLeadingZeroDigits(tok1) ||
           hints.expectsNAndString ||
-          (r1[0].length === n && n > 1 && /^[01]+$/.test(tok1)) ||
+          (!hints.expectsTwoIntegers && r1[0].length === n && n > 1 && /^[01]+$/.test(tok1)) ||
           (hints.expectsSingleString && !isPlainInt64(tok1));
         if (!isPlainInt64(tok1) || isDigitString) {
           return {
@@ -734,19 +769,38 @@ function extractSampleCases(sampleInput: string, hasTestCases: boolean): string[
     return cases;
   }
 
-  // Variable-length testcases: inspect first slice safely
+  // Variable-length testcases: walk ALL t slices when possible so sample case 2+ also gets checked!
   if (t > 0 && rest.length > 0) {
-    const r0 = splitTokens(rest[0]);
-    if (r0.length === 1 && isPlainInt64(r0[0]) && rest.length >= 2) {
-      const n = Number(r0[0]);
-      const r1 = splitTokens(rest[1]);
-      if (r1.length === n) return [rest.slice(0, 2)];
-      if (r1.length === 1 && (!isPlainInt64(r1[0]) || r1[0].length === n)) return [rest.slice(0, 2)];
-      if (rest.length >= n + 1) return [rest.slice(0, n + 1)];
-    } else if (r0.length === 2 && r0.every((x) => isPlainInt64(x)) && rest.length >= 2) {
-      const n = Number(r0[0]);
-      const r1 = splitTokens(rest[1]);
-      if (r1.length === n) return [rest.slice(0, 2)];
+    const cases: string[][] = [];
+    let pos = 0;
+    while (pos < rest.length && cases.length < Math.min(t, 20)) {
+      const r0 = splitTokens(rest[pos]);
+      if (r0.length === 1 && isPlainInt64(r0[0]) && pos + 1 < rest.length) {
+        const n = Number(r0[0]);
+        const r1 = splitTokens(rest[pos + 1]);
+        if (r1.length === n || (r1.length === 1 && (!isPlainInt64(r1[0]) || r1[0].length === n))) {
+          cases.push(rest.slice(pos, pos + 2));
+          pos += 2;
+          continue;
+        }
+        if (pos + n < rest.length) {
+          cases.push(rest.slice(pos, pos + n + 1));
+          pos += n + 1;
+          continue;
+        }
+      } else if (r0.length === 2 && r0.every((x) => isPlainInt64(x)) && pos + 1 < rest.length) {
+        const n = Number(r0[0]);
+        const r1 = splitTokens(rest[pos + 1]);
+        if (r1.length === n) {
+          cases.push(rest.slice(pos, pos + 2));
+          pos += 2;
+          continue;
+        }
+      }
+      return [];
+    }
+    if (cases.length === Math.min(t, 20) && (t > 20 || pos === rest.length)) {
+      return cases;
     }
   }
   return [];
@@ -801,18 +855,52 @@ export function inferJavaSignature(problem: ProblemData): JavaSignature {
     }
 
     if (!incompatible && unifiedParams) {
-      return {
-        methodName: 'solve',
-        returnType: outputInfo.returnType,
-        params: unifiedParams,
-        hasTestCases,
-        booleanTrue: outputInfo.booleanTrue,
-        booleanFalse: outputInfo.booleanFalse,
-        arraySeparator: outputInfo.arraySeparator,
-        printArrayLength: false,
-        mode: 'method',
-        inferredReason: `${hasTestCases ? 'Multi-testcase (t). ' : 'Single-testcase. '}${reason}`,
-      };
+      // Safety guard: multi-testcase sample whose output line count doesn't match t -> fall back to io!
+      const multiOutMismatch =
+        hasTestCases &&
+        problem.samples.some((s) => {
+          const inLines = splitNonEmptyLines(s.input);
+          const outLines = splitNonEmptyLines(s.expectedOutput);
+          if (inLines.length === 0 || outLines.length === 0) return false;
+          const t = Number(splitTokens(inLines[0])[0]);
+          return Number.isInteger(t) && t > 0 && outLines.length !== t;
+        });
+      if (!multiOutMismatch) {
+        // Cross-check: binary-string inputs with multi-digit 0/1 output (e.g. 61A "1110001") -> return String!
+        let finalReturnType = outputInfo.returnType;
+        if (
+          (finalReturnType === 'int' || finalReturnType === 'long') &&
+          unifiedParams.some((p) => p.type === 'String')
+        ) {
+          const allOutToks = problem.samples
+            .flatMap((s) => splitNonEmptyLines(s.expectedOutput))
+            .flatMap(splitTokens);
+          const inAllBinary = problem.samples.every((s) =>
+            splitNonEmptyLines(s.input)
+              .flatMap(splitTokens)
+              .every((tok) => /^[01]+$/.test(tok))
+          );
+          if (
+            inAllBinary &&
+            allOutToks.length > 0 &&
+            allOutToks.every((tok) => /^[01]{2,}$/.test(tok))
+          ) {
+            finalReturnType = 'String';
+          }
+        }
+        return {
+          methodName: 'solve',
+          returnType: finalReturnType,
+          params: unifiedParams,
+          hasTestCases,
+          booleanTrue: outputInfo.booleanTrue,
+          booleanFalse: outputInfo.booleanFalse,
+          arraySeparator: outputInfo.arraySeparator,
+          printArrayLength: false,
+          mode: 'method',
+          inferredReason: `${hasTestCases ? 'Multi-testcase (t). ' : 'Single-testcase. '}${reason}`,
+        };
+      }
     }
   }
 
