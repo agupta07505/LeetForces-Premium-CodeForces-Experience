@@ -96,6 +96,7 @@ html[data-lf-global='1'] body {
 .lf-gnav-right {
   display: flex;
   align-items: center;
+  height: 50px;
   gap: 8px;
   min-width: 0;
 }
@@ -243,27 +244,33 @@ html[data-lf-global='1'] body {
   background: var(--lfg-elev);
 }
 
-.lf-gnav-jump {
-  display: flex;
-  align-items: center;
-  margin: 0;
+#lf-gnav .lf-gnav-jump {
+  display: inline-flex !important;
+  align-items: center !important;
+  align-self: center !important;
+  height: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
-.lf-gnav-jump input[type='text'] {
+#lf-gnav .lf-gnav-jump input[type='text'] {
   width: 172px !important;
   height: 30px !important;
   min-height: 30px !important;
+  line-height: 28px !important;
+  margin: 0 !important;
   padding: 0 12px !important;
   border-radius: 999px !important;
   border: 1px solid transparent !important;
   background: var(--lfg-elev) !important;
   color: var(--lfg-text) !important;
   font-size: 12px !important;
+  vertical-align: middle !important;
   outline: none !important;
   transition: width 0.16s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
-.lf-gnav-jump input[type='text']:focus {
+#lf-gnav .lf-gnav-jump input[type='text']:focus {
   width: 210px !important;
   background: var(--lfg-panel) !important;
   border-color: var(--lfg-border-strong) !important;
@@ -357,11 +364,11 @@ html[data-lf-global='1'] body {
     right: 7px;
   }
 
-  .lf-gnav-jump input[type='text'] {
+  #lf-gnav .lf-gnav-jump input[type='text'] {
     width: 132px !important;
   }
 
-  .lf-gnav-jump input[type='text']:focus {
+  #lf-gnav .lf-gnav-jump input[type='text']:focus {
     width: 160px !important;
   }
 
@@ -372,8 +379,8 @@ html[data-lf-global='1'] body {
 }
 
 @media (max-width: 1080px) {
-  .lf-gnav-jump {
-    display: none;
+  #lf-gnav .lf-gnav-jump {
+    display: none !important;
   }
 
   .lf-gnav-brand {
@@ -460,6 +467,10 @@ html[data-lf-global='1']:not([data-lf-gnav='1']) .menu-box {
    Transforms /settings/social, /edu/*, /group/*, /contests/*, /standings tabs
    ========================================================================== */
 html[data-lf-global='1'] .second-level-menu {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  height: auto !important;
   background: var(--lfg-panel) !important;
   border: 1px solid var(--lfg-border) !important;
   border-radius: 12px !important;
@@ -467,6 +478,7 @@ html[data-lf-global='1'] .second-level-menu {
   margin: 0 0 18px 0 !important;
   box-shadow: var(--lfg-shadow) !important;
   overflow-x: auto !important;
+  clear: both !important;
 }
 
 html[data-lf-global='1'] .second-level-menu-list {
@@ -547,8 +559,9 @@ html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent h3 {
 }
 
 html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent {
-  max-width: 780px !important;
-  margin: 12px auto 32px !important;
+  max-width: 720px !important;
+  margin: 20px auto 36px !important;
+  padding: 28px 32px !important;
 }
 
 html[data-lf-global='1'][data-lf-page='contest-reg'] #sidebar {
@@ -570,6 +583,29 @@ html[data-lf-global='1'][data-lf-page='contest-reg'] form {
   margin-top: 18px !important;
   padding-top: 16px !important;
   border-top: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] table.table-form td.field-name {
+  width: 170px !important;
+  vertical-align: top !important;
+  padding-top: 18px !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] textarea {
+  width: 100% !important;
+  min-height: 220px !important;
+  background: var(--lfg-bg) !important;
+  border-radius: 10px !important;
+  padding: 12px 14px !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  resize: vertical !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] input[type='submit'] {
+  padding: 9px 26px !important;
+  font-size: 13.5px !important;
+  border-radius: 9px !important;
 }
 
 html[data-lf-global='1'][data-lf-page='notfound'] #sidebar {
@@ -630,13 +666,15 @@ html[data-lf-global='1'][data-lf-page='notfound'] .content-with-sidebar {
 html[data-lf-global='1'][data-lf-page='settings'] .second-level-menu,
 html[data-lf-global='1'][data-lf-page='edu'] .second-level-menu,
 html[data-lf-global='1'][data-lf-page='group'] .second-level-menu {
+  position: static !important;
+  top: auto !important;
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid var(--lfg-border) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   padding: 0 0 12px 0 !important;
-  margin-bottom: 22px !important;
+  margin: 0 0 22px 0 !important;
 }
 
 /* Settings & Generic Form Tables (table.table-form) */
@@ -665,18 +703,36 @@ html[data-lf-global='1'] table.table-form td.field-name {
   white-space: nowrap;
 }
 
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form input:not([type='checkbox']):not([type='radio']):not([type='submit']):not([type='button']),
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form select {
+  width: 100% !important;
+  max-width: 380px !important;
+}
+
 html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr:not(:last-child) > td {
   border-bottom: 1px solid var(--lfg-border) !important;
 }
 
-html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr.subscription-row > td {
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr:has(+ tr.subscription-row) > td {
   border-bottom: none !important;
-  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr.subscription-row > td {
+  border-bottom: 1px solid var(--lfg-border) !important;
+  padding-top: 0 !important;
+  padding-bottom: 12px !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] table.table-form tr.subscription-row:last-child > td {
+  border-bottom: none !important;
 }
 
 html[data-lf-global='1'] .shiftUp {
   font-size: 11.5px !important;
   color: var(--lfg-muted) !important;
+  margin-top: 2px !important;
+  line-height: 1.4 !important;
 }
 
 html[data-lf-global='1'] .error,
@@ -916,8 +972,13 @@ html[data-lf-global='1'] #sidebar .roundbox table.rtable tr:last-child td {
   border-bottom: none !important;
 }
 
+html[data-lf-global='1'][data-lf-page='blog'] #body:not(:has(#sidebar)) #pageContent {
+  max-width: 820px !important;
+  margin: 0 auto !important;
+}
+
 html[data-lf-global='1'] #pageContent .topic {
-  padding: 22px 26px !important;
+  padding: 26px 30px !important;
   margin-bottom: 18px !important;
   min-width: 0 !important;
   overflow-x: hidden !important;
@@ -930,10 +991,10 @@ html[data-lf-global='1'] .topic .title {
 
 html[data-lf-global='1'] .topic .title a,
 html[data-lf-global='1'] .topic .title p {
-  font-size: 22px !important;
+  font-size: 23px !important;
   font-weight: 700 !important;
   line-height: 1.3 !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: -0.025em !important;
   color: var(--lfg-text) !important;
   text-decoration: none !important;
   margin: 0 !important;
@@ -947,22 +1008,25 @@ html[data-lf-global='1'] .topic .info {
   font-size: 12.5px !important;
   line-height: 1.5 !important;
   color: var(--lfg-sub) !important;
-  margin-bottom: 14px !important;
-  padding-bottom: 10px !important;
+  margin-bottom: 18px !important;
+  padding-bottom: 12px !important;
   border-bottom: 1px solid var(--lfg-border) !important;
 }
 
 html[data-lf-global='1'] .topic .info img {
   position: static !important;
   top: auto !important;
-  vertical-align: middle !important;
+  width: 18px !important;
+  height: auto !important;
+  border-radius: 3px !important;
+  vertical-align: -3px !important;
   margin-right: 2px !important;
 }
 
 html[data-lf-global='1'] .topic .content {
-  border-left: 3px solid var(--lfg-border) !important;
-  padding: 4px 0 4px 16px !important;
-  margin: 0 0 14px !important;
+  border-left: none !important;
+  padding: 4px 0 !important;
+  margin: 0 0 18px !important;
   color: var(--lfg-text) !important;
   overflow-x: auto !important;
   overflow-wrap: anywhere !important;
@@ -1105,6 +1169,36 @@ html[data-lf-global='1'] .topic .topic-rating {
   border: 1px solid var(--lfg-border) !important;
 }
 
+html[data-lf-global='1'] .topic .roundbox.meta a {
+  text-decoration: none !important;
+}
+
+html[data-lf-global='1'] .topic .roundbox.meta a:hover {
+  text-decoration: underline !important;
+}
+
+html[data-lf-global='1'] .topic div:has(> a.tag.notice) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 0 !important;
+  margin: 12px 0 8px !important;
+}
+
+html[data-lf-global='1'] .topic div:has(> a.tag.notice) img {
+  display: none !important;
+}
+
+html[data-lf-global='1'] .topic img[src*='paperclip' i],
+html[data-lf-global='1'] .topic img[src*='attach' i] {
+  width: 13px !important;
+  height: 13px !important;
+  opacity: 0.65 !important;
+  vertical-align: -2px !important;
+  margin-right: 5px !important;
+}
+
 html[data-lf-global='1'] .topic a.tag.notice {
   display: inline-flex !important;
   align-items: center !important;
@@ -1112,11 +1206,12 @@ html[data-lf-global='1'] .topic a.tag.notice {
   color: var(--lfg-sub) !important;
   border: 1px solid var(--lfg-border) !important;
   border-radius: 999px !important;
-  padding: 2px 10px !important;
+  padding: 3px 10px !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
   text-decoration: none !important;
-  margin: 2px 0 !important;
+  margin: 0 !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
 }
 
 html[data-lf-global='1'] .topic a.tag.notice:hover {
@@ -1185,6 +1280,10 @@ html[data-lf-global='1'] .comments > div:first-child {
   border-bottom: 1px solid var(--lfg-border) !important;
 }
 
+html[data-lf-global='1'] .comments > div:first-child img {
+  display: none !important;
+}
+
 html[data-lf-global='1'] .comments-title,
 html[data-lf-global='1'] .comments > h2,
 html[data-lf-global='1'] .comments > div:first-child .title,
@@ -1192,8 +1291,9 @@ html[data-lf-global='1'] .comments > .title {
   display: inline-flex !important;
   align-items: center !important;
   gap: 8px !important;
-  font-size: 16px !important;
+  font-size: 16.5px !important;
   font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
   color: var(--lfg-text) !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -1205,9 +1305,9 @@ html[data-lf-global='1'] .comments-actions-div {
   display: inline-flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 12px !important;
   float: none !important;
-  font-size: 12.5px !important;
+  font-size: 0 !important; /* hides literal pipe separator */
   color: var(--lfg-sub) !important;
 }
 
@@ -1215,20 +1315,37 @@ html[data-lf-global='1'] .comments-actions-div label.show-archived {
   display: inline-flex !important;
   align-items: center !important;
   gap: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--lfg-sub) !important;
   cursor: pointer !important;
+  margin: 0 !important;
+}
+
+html[data-lf-global='1'] .comments-actions-div label.show-archived input[type='checkbox'] {
+  width: 14px !important;
+  height: 14px !important;
+  min-height: 14px !important;
+  margin: 0 !important;
+  accent-color: var(--lfg-link) !important;
 }
 
 html[data-lf-global='1'] .comments-actions-div a.new-root-comment {
   display: inline-flex !important;
   align-items: center !important;
-  padding: 5px 12px !important;
+  padding: 6px 14px !important;
   border-radius: 8px !important;
-  background: var(--lfg-elev) !important;
-  border: 1px solid var(--lfg-border) !important;
-  color: var(--lfg-text) !important;
+  background: var(--lfg-accent) !important;
+  border: 1px solid var(--lfg-accent) !important;
+  color: var(--lfg-accent-fg) !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   text-decoration: none !important;
+  transition: opacity 0.12s ease !important;
+}
+
+html[data-lf-global='1'] .comments-actions-div a.new-root-comment:hover {
+  opacity: 0.9 !important;
 }
 
 html[data-lf-global='1'] .comment,
@@ -1336,6 +1453,17 @@ html[data-lf-global='1'] .comment-table td.right > div.info:not(.reply) .item {
   color: var(--lfg-sub) !important;
 }
 
+html[data-lf-global='1'] .comment-table td.right > div.info:not(.reply) a {
+  color: var(--lfg-sub) !important;
+  text-decoration: none !important;
+  transition: color 0.12s ease !important;
+}
+
+html[data-lf-global='1'] .comment-table td.right > div.info:not(.reply) a:hover {
+  color: var(--lfg-text) !important;
+  text-decoration: underline !important;
+}
+
 html[data-lf-global='1'] .comment-table .commentVoteFrameHolder,
 html[data-lf-global='1'] .comment-table .CommentVoteFrame {
   display: inline-flex !important;
@@ -1383,8 +1511,20 @@ html[data-lf-global='1'] .comment-table div.reply.info {
 }
 
 html[data-lf-global='1'] .comment-table div.reply.info a {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px 8px !important;
+  margin-left: -8px !important;
+  border-radius: 6px !important;
   color: var(--lfg-sub) !important;
   text-decoration: none !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
+}
+
+html[data-lf-global='1'] .comment-table div.reply.info a:hover {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
 }
 
 html[data-lf-global='1'] .comment-table div.reply.info a:hover {
@@ -1492,6 +1632,41 @@ html[data-lf-global='1'] .personal-sidebar {
   padding: 12px 14px !important;
 }
 
+html[data-lf-global='1'] .personal-sidebar img {
+  border-radius: 10px !important;
+  border: 1px solid var(--lfg-border) !important;
+  object-fit: cover !important;
+}
+
+html[data-lf-global='1'] .personal-sidebar ul {
+  list-style: none !important;
+  margin: 8px 0 0 !important;
+  padding: 0 !important;
+}
+
+html[data-lf-global='1'] .personal-sidebar ul li {
+  margin: 2px 0 !important;
+}
+
+html[data-lf-global='1'] .personal-sidebar ul li a {
+  color: var(--lfg-sub) !important;
+  text-decoration: none !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  transition: color 0.12s ease !important;
+}
+
+html[data-lf-global='1'] .personal-sidebar ul li a:hover {
+  color: var(--lfg-link) !important;
+  text-decoration: underline !important;
+}
+
+html[data-lf-global='1'] #sidebar img[src*='help' i],
+html[data-lf-global='1'] #sidebar img[title*='extra' i] {
+  vertical-align: -2px !important;
+  opacity: 0.7 !important;
+}
+
 html[data-lf-global='1'] .sidebar-menu ul li {
   border-bottom: 1px solid var(--lfg-border) !important;
   padding: 6px 4px !important;
@@ -1590,13 +1765,19 @@ html[data-lf-global='1'] .pagination ul li.active a {
 
 /* ==========================================================================
    Inputs, Selects, Checkboxes & Buttons (scoped inside #body)
+   Include input:not([type]) for inputs omitting explicit type="text" (e.g., /settings/social)
    ========================================================================== */
+html[data-lf-global='1'] #body input:not([type]),
 html[data-lf-global='1'] #body input[type='text'],
 html[data-lf-global='1'] #body input[type='password'],
 html[data-lf-global='1'] #body input[type='email'],
 html[data-lf-global='1'] #body input[type='search'],
 html[data-lf-global='1'] #body input[type='url'],
 html[data-lf-global='1'] #body input[type='number'],
+html[data-lf-global='1'] #body input[type='date'],
+html[data-lf-global='1'] #body input[type='tel'],
+html[data-lf-global='1'] #body input[type='time'],
+html[data-lf-global='1'] #body input[type='datetime-local'],
 html[data-lf-global='1'] #body textarea,
 html[data-lf-global='1'] #body select {
   background: var(--lfg-panel) !important;
@@ -1612,10 +1793,15 @@ html[data-lf-global='1'] #body select {
   transition: border-color 0.12s ease, box-shadow 0.12s ease !important;
 }
 
+html[data-lf-global='1'] #body input:not([type]):focus,
 html[data-lf-global='1'] #body input[type='text']:focus,
 html[data-lf-global='1'] #body input[type='password']:focus,
 html[data-lf-global='1'] #body input[type='email']:focus,
 html[data-lf-global='1'] #body input[type='url']:focus,
+html[data-lf-global='1'] #body input[type='number']:focus,
+html[data-lf-global='1'] #body input[type='date']:focus,
+html[data-lf-global='1'] #body input[type='tel']:focus,
+html[data-lf-global='1'] #body input[type='time']:focus,
 html[data-lf-global='1'] #body textarea:focus,
 html[data-lf-global='1'] #body select:focus {
   border-color: var(--lfg-link) !important;
@@ -1742,7 +1928,10 @@ html[data-lf-global='1'] #footer .smaller a:hover {
 }
 
 html[data-lf-global='1'] #footer sup.tz-superscript {
-  padding: 1px 5px !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  line-height: 1.2 !important;
+  padding: 1px 6px !important;
   margin-left: 3px !important;
   border-radius: 5px !important;
   background: var(--lfg-elev) !important;
