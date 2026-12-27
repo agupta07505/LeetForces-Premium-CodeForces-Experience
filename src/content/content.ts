@@ -1,3 +1,4 @@
+import { createViewToggleController } from './floatingToggle';
 import {
   classifyCompilerLang,
   DEFAULT_COMPILERS,
@@ -39,10 +40,18 @@ function initLeetForcesHost() {
   const nonce = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
 
   let iframe: HTMLIFrameElement | null = null;
-  let togglePill: HTMLButtonElement | null = null;
   let cachedProblem: ProblemData | null = null;
   let prevBodyOverflow = '';
   let activeTheme: 'light' | 'amoled' = 'light';
+  let showToggleCF = true;
+  let overlayVisible = false;
+
+  const toggleCtrl = createViewToggleController(
+    'leetforces-open-pill',
+    'leetforces-cf-toggle-pill',
+    () => showOverlay(),
+    () => hideOverlay()
+  );
 
   function syncHints(autoOpen: boolean, theme: 'light' | 'amoled') {
     activeTheme = theme;
@@ -67,7 +76,7 @@ function initLeetForcesHost() {
     }
     style.textContent = `
       html, body { background: ${bg} !important; overflow: hidden !important; }
-      body > *:not(#leetforces-workspace-frame):not(#leetforces-open-pill) { visibility: hidden !important; }
+      body > *:not(#leetforces-workspace-frame):not(#leetforces-open-pill):not(#leetforces-cf-toggle-pill) { visibility: hidden !important; }
     `;
   }
 
@@ -149,10 +158,8 @@ function initLeetForcesHost() {
         const mathml = mjEl.getAttribute('data-mathml') ?? '';
         const span = document.createElement('span');
         span.className = 'lf-math-ml';
-        span.textContent = mathml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
+        const parsed = new DOMParser().parseFromString(mathml, 'text/html');
+        span.textContent = (parsed.body.textContent ?? '').replace(/\s+/g, ' ').trim();
         mjEl.replaceWith(span);
       });
     }
@@ -682,14 +689,15 @@ function initLeetForcesHost() {
 
   function showOverlay() {
     removeVerifyBar();
+    overlayVisible = true;
     const bg = activeTheme === 'amoled' ? '#000000' : '#f0f0f0';
     ensureCloak(bg);
     if (iframe) {
       iframe.style.background = bg;
       iframe.style.display = 'block';
-      if (togglePill) togglePill.style.display = 'none';
       prevBodyOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
+      toggleCtrl.sync(true, showToggleCF, activeTheme);
       return;
     }
 
@@ -713,56 +721,19 @@ function initLeetForcesHost() {
     iframe = el;
     prevBodyOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
-    if (togglePill) togglePill.style.display = 'none';
+    toggleCtrl.sync(true, showToggleCF, activeTheme);
   }
 
   function hideOverlay() {
+    overlayVisible = false;
     if (iframe) iframe.style.display = 'none';
     removeCloak();
     document.documentElement.style.overflow = prevBodyOverflow || '';
-    ensureTogglePill();
-    if (togglePill) togglePill.style.display = 'inline-flex';
+    toggleCtrl.sync(false, showToggleCF, activeTheme);
   }
 
   function ensureTogglePill() {
-    if (togglePill) return;
-    const btn = document.createElement('button');
-    btn.id = 'leetforces-open-pill';
-    btn.type = 'button';
-    const icon = document.createElement('img');
-    icon.src = chrome.runtime.getURL('icons/icon32.png');
-    icon.alt = '';
-    Object.assign(icon.style, {
-      width: '18px',
-      height: '18px',
-      borderRadius: '4px',
-      display: 'block',
-    });
-    const label = document.createElement('span');
-    label.textContent = 'Open LeetForces';
-    btn.append(icon, label);
-    Object.assign(btn.style, {
-      position: 'fixed',
-      right: '20px',
-      bottom: '20px',
-      zIndex: '2147483635',
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '6px',
-      padding: '10px 16px',
-      borderRadius: '999px',
-      border: '1px solid #e5e7eb',
-      background: '#ffffff',
-      color: '#1f2937',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      fontSize: '13px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
-    });
-    btn.addEventListener('click', showOverlay);
-    document.body.appendChild(btn);
-    togglePill = btn;
+    toggleCtrl.sync(false, showToggleCF, activeTheme);
   }
 
   async function handleFetchOracleSource(
@@ -911,18 +882,27 @@ function initLeetForcesHost() {
     return false;
   });
 
-  // Keep localStorage hints synchronized when theme or auto-open changes
+  // Keep localStorage hints synchronized when theme, auto-open, or toggle pill changes
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
-    const s = changes.lf_settings_v1.newValue as { autoOpenOnCF?: boolean; theme?: string };
+    const s = changes.lf_settings_v1.newValue as {
+      autoOpenOnCF?: boolean;
+      theme?: string;
+      showToggleCFButton?: boolean;
+    };
+    showToggleCF = s.showToggleCFButton ?? true;
     syncHints(s.autoOpenOnCF ?? true, s.theme === 'amoled' ? 'amoled' : 'light');
+    toggleCtrl.sync(overlayVisible, showToggleCF, activeTheme);
   });
 
   // Respect user's auto-open preference
   chrome.storage.local.get('lf_settings_v1').then((res) => {
-    const s = res.lf_settings_v1 as { autoOpenOnCF?: boolean; theme?: string } | undefined;
+    const s = res.lf_settings_v1 as
+      | { autoOpenOnCF?: boolean; theme?: string; showToggleCFButton?: boolean }
+      | undefined;
     const autoOpen = s?.autoOpenOnCF ?? true;
     const theme = s?.theme === 'amoled' ? 'amoled' : 'light';
+    showToggleCF = s?.showToggleCFButton ?? true;
     syncHints(autoOpen, theme);
     if (autoOpen) {
       showOverlay();

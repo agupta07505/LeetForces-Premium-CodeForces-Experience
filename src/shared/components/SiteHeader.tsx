@@ -58,7 +58,26 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 }) => {
   const [jump, setJump] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [simpleMode, setSimpleMode] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      chrome.storage.local.get('lf_settings_v1').then((res) => {
+        const s = res.lf_settings_v1 as { simpleMode?: boolean } | undefined;
+        setSimpleMode(Boolean(s?.simpleMode));
+      });
+      const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+        if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
+        const s = changes.lf_settings_v1.newValue as { simpleMode?: boolean };
+        setSimpleMode(Boolean(s?.simpleMode));
+      };
+      chrome.storage.onChanged.addListener(onChanged);
+      return () => chrome.storage.onChanged.removeListener(onChanged);
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -111,15 +130,15 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           <button
             type="button"
             className="lf-brand-btn"
-            onClick={() => onNavigate('https://codeforces.com/')}
-            title="LeetForces Home"
+            onClick={() => onNavigate(simpleMode ? 'https://codeforces.com/problemset' : 'https://codeforces.com/')}
+            title={simpleMode ? 'LeetForces Problems' : 'LeetForces Home'}
           >
             <img src="./icons/icon32.png" alt="LeetForces" className="lf-brand-img" />
             <span>LeetForces</span>
           </button>
 
           <nav className="lf-site-nav" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => (
+            {(simpleMode ? NAV_ITEMS.filter((i) => i.key === 'problems') : NAV_ITEMS).map((item) => (
               <a
                 key={item.key}
                 className={`lf-site-nav-item${active === item.key ? ' active' : ''}`}
@@ -132,56 +151,60 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                 {item.label}
               </a>
             ))}
-            <div className="lf-site-more-wrap" ref={moreRef}>
-              <button
-                type="button"
-                className={`lf-site-nav-item lf-site-more-btn${moreOpen ? ' open' : ''}`}
-                onClick={() => setMoreOpen((v) => !v)}
-                aria-expanded={moreOpen}
-              >
-                <span>More</span>
-                <ChevronDown size={13} />
-              </button>
-              {moreOpen && (
-                <div className="lf-site-more-menu" role="menu">
-                  {MORE_ITEMS.map((m) => {
-                    const Icon = m.icon;
-                    return (
-                      <button
-                        key={m.url}
-                        type="button"
-                        className="lf-site-more-row"
-                        role="menuitem"
-                        onClick={() => {
-                          setMoreOpen(false);
-                          onNavigate(m.url);
-                        }}
-                      >
-                        <Icon size={15} className="lf-site-more-ico" />
-                        <span className="lf-site-more-txt">
-                          <strong>{m.label}</strong>
-                          <small>{m.desc}</small>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            {!simpleMode && (
+              <div className="lf-site-more-wrap" ref={moreRef}>
+                <button
+                  type="button"
+                  className={`lf-site-nav-item lf-site-more-btn${moreOpen ? ' open' : ''}`}
+                  onClick={() => setMoreOpen((v) => !v)}
+                  aria-expanded={moreOpen}
+                >
+                  <span>More</span>
+                  <ChevronDown size={13} />
+                </button>
+                {moreOpen && (
+                  <div className="lf-site-more-menu" role="menu">
+                    {MORE_ITEMS.map((m) => {
+                      const Icon = m.icon;
+                      return (
+                        <button
+                          key={m.url}
+                          type="button"
+                          className="lf-site-more-row"
+                          role="menuitem"
+                          onClick={() => {
+                            setMoreOpen(false);
+                            onNavigate(m.url);
+                          }}
+                        >
+                          <Icon size={15} className="lf-site-more-ico" />
+                          <span className="lf-site-more-txt">
+                            <strong>{m.label}</strong>
+                            <small>{m.desc}</small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
         </div>
 
         <div className="lf-site-header-right">
-          <form className="lf-site-jump" onSubmit={handleJumpSubmit} role="search">
-            <Search size={13} className="lf-site-jump-ico" />
-            <input
-              type="text"
-              value={jump}
-              onChange={(e) => setJump(e.target.value)}
-              placeholder="Jump: 4A, 2050, handle"
-              aria-label="Jump to problem, contest, or user handle"
-            />
-          </form>
+          {!simpleMode && (
+            <form className="lf-site-jump" onSubmit={handleJumpSubmit} role="search">
+              <Search size={13} className="lf-site-jump-ico" />
+              <input
+                type="text"
+                value={jump}
+                onChange={(e) => setJump(e.target.value)}
+                placeholder="Jump: 4A, 2050, handle"
+                aria-label="Jump to problem, contest, or user handle"
+              />
+            </form>
+          )}
 
           <button
             type="button"
@@ -197,6 +220,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             userHandle={userHandle}
             theme={theme}
             isEmbedded={isEmbedded}
+            simpleMode={simpleMode}
             problemUrl={originalUrl}
             onToggleTheme={onToggleTheme}
             onNavigateUrl={onNavigate}

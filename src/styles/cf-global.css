@@ -245,6 +245,7 @@ html[data-lf-global='1'] body {
 }
 
 #lf-gnav .lf-gnav-jump {
+  position: relative !important;
   display: inline-flex !important;
   align-items: center !important;
   align-self: center !important;
@@ -253,13 +254,20 @@ html[data-lf-global='1'] body {
   padding: 0 !important;
 }
 
+#lf-gnav .lf-gnav-jump-ico {
+  position: absolute !important;
+  left: 10px !important;
+  color: var(--lfg-muted) !important;
+  pointer-events: none !important;
+}
+
 #lf-gnav .lf-gnav-jump input[type='text'] {
-  width: 172px !important;
+  width: 176px !important;
   height: 30px !important;
   min-height: 30px !important;
   line-height: 28px !important;
   margin: 0 !important;
-  padding: 0 12px !important;
+  padding: 0 12px 0 30px !important;
   border-radius: 999px !important;
   border: 1px solid transparent !important;
   background: var(--lfg-elev) !important;
@@ -274,6 +282,104 @@ html[data-lf-global='1'] body {
   width: 210px !important;
   background: var(--lfg-panel) !important;
   border-color: var(--lfg-border-strong) !important;
+}
+
+.lf-gnav-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--lfg-sub) !important;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lf-gnav-icon-btn:hover {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+}
+
+.lf-gnav-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  cursor: pointer;
+}
+
+.lf-gnav-avatar.is-guest {
+  border: 1px solid var(--lfg-border);
+  color: var(--lfg-sub);
+}
+
+.lf-gnav-avatar.lg {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+.lf-gnav-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--lfg-border);
+  text-decoration: none !important;
+  color: var(--lfg-text) !important;
+}
+
+.lf-gnav-menu-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lf-gnav-menu-meta strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--lfg-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lf-gnav-menu-meta small {
+  font-size: 11.5px;
+  color: var(--lfg-muted);
+}
+
+.lf-gnav-menu-action {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none !important;
+  background: transparent !important;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.lf-gnav-menu-action small {
+  font-size: 11.5px;
+  color: var(--lfg-muted);
+  font-weight: 500;
+}
+
+/* Simple Mode on native CF pages — keep only LeetForces, Problems, Settings, Profile */
+html[data-lf-simple='1'] #lf-gnav .lf-gnav-nav > a:not([href='https://codeforces.com/problemset']),
+html[data-lf-simple='1'] #lf-gnav .lf-gnav-dd-wrap:has(.lf-gnav-dd-trigger),
+html[data-lf-simple='1'] #lf-gnav .lf-gnav-jump {
+  display: none !important;
 }
 
 .lf-gnav-btn {
@@ -478,7 +584,6 @@ html[data-lf-global='1'] .second-level-menu {
   margin: 0 0 18px 0 !important;
   box-shadow: var(--lfg-shadow) !important;
   overflow-x: auto !important;
-  clear: both !important;
 }
 
 html[data-lf-global='1'] .second-level-menu-list {
@@ -815,7 +920,42 @@ html[data-lf-global='1'] #body input[type='file'] {
 
 html[data-lf-global='1'] #pageContent .content-with-sidebar,
 html[data-lf-global='1'] .content-with-sidebar {
+  display: flow-root !important;
   box-sizing: border-box !important;
+}
+
+/* Fix /settings/general avatar container overlapping Email/Password inputs */
+html[data-lf-global='1'][data-lf-page='settings'] .lf-settings-photo-card {
+  position: static !important;
+  float: none !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 0 18px 0 !important;
+  padding: 12px 16px !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  background: var(--lfg-bg) !important;
+  box-shadow: none !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] .lf-settings-photo-card img {
+  width: 96px !important;
+  height: 96px !important;
+  object-fit: cover !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='settings'] .lf-settings-photo-card a {
+  font-size: 12px !important;
+  text-decoration: none !important;
 }
 
 /* Dark / Light polish for alerts, comments, notices, bordered blocks & tables */
@@ -1182,7 +1322,7 @@ html[data-lf-global='1'] .topic div:has(> a.tag.notice) {
   flex-wrap: wrap !important;
   align-items: center !important;
   gap: 6px !important;
-  font-size: 0 !important;
+  font-size: 12px !important;
   margin: 12px 0 8px !important;
 }
 
@@ -1232,7 +1372,6 @@ html[data-lf-global='1'] .topic .bottom-links {
   border: none !important;
   min-height: 36px !important;
   overflow: visible !important;
-  clear: both !important;
 }
 
 html[data-lf-global='1'] .topic .bottom-links .left,
@@ -1307,7 +1446,7 @@ html[data-lf-global='1'] .comments-actions-div {
   align-items: center !important;
   gap: 12px !important;
   float: none !important;
-  font-size: 0 !important; /* hides literal pipe separator */
+  font-size: 12.5px !important;
   color: var(--lfg-sub) !important;
 }
 

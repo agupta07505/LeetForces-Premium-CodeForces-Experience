@@ -382,37 +382,39 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
         </div>
       )}
 
-      <footer className="lf-prob-footer">
-        <a
-          className="lf-btn lf-btn-icon"
-          style={{ width: 28, height: 28 }}
-          href="mailto:agupta.07505@gmail.com?subject=LeetForces%20Feedback"
-          title="Send feedback"
-          aria-label="Send feedback"
-        >
-          <MessageSquare size={15} />
-        </a>
-        <button
-          type="button"
-          className="lf-btn lf-btn-icon"
-          style={{ width: 28, height: 28 }}
-          onClick={onShare}
-          title="Share LeetForces"
-          aria-label="Share LeetForces"
-        >
-          <ExternalLink size={15} />
-        </button>
-        <button
-          type="button"
-          className="lf-btn lf-btn-icon"
-          style={{ width: 28, height: 28 }}
-          onClick={onOpenAbout}
-          title="About LeetForces, Developer Info & Contribute (GPL-3.0)"
-          aria-label="About and info"
-        >
-          <HelpCircle size={15} />
-        </button>
-      </footer>
+      {!settings.simpleMode && (
+        <footer className="lf-prob-footer">
+          <a
+            className="lf-btn lf-btn-icon"
+            style={{ width: 28, height: 28 }}
+            href="mailto:agupta.07505@gmail.com?subject=LeetForces%20Feedback"
+            title="Send feedback"
+            aria-label="Send feedback"
+          >
+            <MessageSquare size={15} />
+          </a>
+          <button
+            type="button"
+            className="lf-btn lf-btn-icon"
+            style={{ width: 28, height: 28 }}
+            onClick={onShare}
+            title="Share LeetForces"
+            aria-label="Share LeetForces"
+          >
+            <ExternalLink size={15} />
+          </button>
+          <button
+            type="button"
+            className="lf-btn lf-btn-icon"
+            style={{ width: 28, height: 28 }}
+            onClick={onOpenAbout}
+            title="About LeetForces, Developer Info & Contribute (GPL-3.0)"
+            aria-label="About and info"
+          >
+            <HelpCircle size={15} />
+          </button>
+        </footer>
+      )}
     </section>
   );
 };

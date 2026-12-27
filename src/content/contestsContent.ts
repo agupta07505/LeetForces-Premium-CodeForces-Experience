@@ -1,3 +1,5 @@
+import { createViewToggleController } from './floatingToggle';
+
 /**
  * Content script for Codeforces /contests pages.
  * Mounts the LeetCode-style LeetForces Contests UI in an isolated extension iframe.
@@ -11,9 +13,17 @@
   const extOrigin = new URL(chrome.runtime.getURL('')).origin;
   const nonce = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
   let iframe: HTMLIFrameElement | null = null;
-  let togglePill: HTMLButtonElement | null = null;
   let prevOverflow = '';
   let activeTheme: 'light' | 'amoled' = 'light';
+  let showToggleCF = true;
+  let overlayVisible = false;
+
+  const toggleCtrl = createViewToggleController(
+    'leetforces-ct-open-pill',
+    'leetforces-ct-cf-pill',
+    () => showOverlay(),
+    () => hideOverlay()
+  );
 
   function syncHints(autoOpen: boolean, theme: 'light' | 'amoled') {
     activeTheme = theme;
@@ -40,12 +50,13 @@
 
   function showOverlay() {
     const bg = activeTheme === 'amoled' ? '#000000' : '#f5f7fb';
+    overlayVisible = true;
     if (iframe) {
       iframe.style.background = bg;
       iframe.style.display = 'block';
-      if (togglePill) togglePill.style.display = 'none';
       prevOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
+      toggleCtrl.sync(true, showToggleCF, activeTheme);
       return;
     }
     const el = document.createElement('iframe');
@@ -67,48 +78,15 @@
     iframe = el;
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
-    if (togglePill) togglePill.style.display = 'none';
+    toggleCtrl.sync(true, showToggleCF, activeTheme);
   }
 
   function hideOverlay() {
+    overlayVisible = false;
     if (iframe) iframe.style.display = 'none';
     removeCloak();
     document.documentElement.style.overflow = prevOverflow || '';
-    if (!togglePill) {
-      const btn = document.createElement('button');
-      btn.id = 'leetforces-ct-open-pill';
-      btn.type = 'button';
-      const icon = document.createElement('img');
-      icon.src = chrome.runtime.getURL('icons/icon32.png');
-      icon.alt = '';
-      Object.assign(icon.style, { width: '18px', height: '18px', borderRadius: '4px', display: 'block' });
-      const span = document.createElement('span');
-      span.textContent = 'Open LeetForces';
-      btn.append(icon, span);
-      Object.assign(btn.style, {
-        position: 'fixed',
-        right: '20px',
-        bottom: '20px',
-        zIndex: '2147483635',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
-        padding: '10px 16px',
-        borderRadius: '999px',
-        border: '1px solid #e5e7eb',
-        background: '#ffffff',
-        color: '#1f2937',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '13px',
-        fontWeight: '600',
-        cursor: 'pointer',
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
-      });
-      btn.addEventListener('click', showOverlay);
-      document.body.appendChild(btn);
-      togglePill = btn;
-    }
-    togglePill.style.display = 'inline-flex';
+    toggleCtrl.sync(false, showToggleCF, activeTheme);
   }
 
   window.addEventListener('message', (ev: MessageEvent) => {
@@ -140,14 +118,17 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.lf_settings_v1?.newValue) return;
-    const s = changes.lf_settings_v1.newValue as { autoOpenOnCF?: boolean; theme?: string };
+    const s = changes.lf_settings_v1.newValue as { autoOpenOnCF?: boolean; theme?: string; showToggleCFButton?: boolean };
+    showToggleCF = s.showToggleCFButton ?? true;
     syncHints(s.autoOpenOnCF ?? true, s.theme === 'amoled' ? 'amoled' : 'light');
+    toggleCtrl.sync(overlayVisible, showToggleCF, activeTheme);
   });
 
   chrome.storage.local.get('lf_settings_v1').then((res) => {
-    const s = res.lf_settings_v1 as { autoOpenOnCF?: boolean; theme?: string } | undefined;
+    const s = res.lf_settings_v1 as { autoOpenOnCF?: boolean; theme?: string; showToggleCFButton?: boolean } | undefined;
     const autoOpen = s?.autoOpenOnCF ?? true;
     const theme = s?.theme === 'amoled' ? 'amoled' : 'light';
+    showToggleCF = s?.showToggleCFButton ?? true;
     syncHints(autoOpen, theme);
     if (autoOpen) {
       showOverlay();

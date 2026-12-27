@@ -48,6 +48,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoPauseTimerOnAC: true,
   showTimer: true,
   showOpenInCFButton: true,
+  showToggleCFButton: true,
+  simpleMode: false,
   showOriginalCFOnProblemset: true,
   githubEnabled: false,
   githubToken: '',
@@ -244,9 +246,9 @@ export function createInitialProblemState(
       javascript: getPreferredCompilerId('javascript', problem.compilers),
     },
     selectedTemplate: {
-      java: 'java-fast-reader',
+      java: 'java-simple',
       cpp: 'cpp-cp-fast',
-      python: 'py-fast-io',
+      python: 'py-standard',
       javascript: 'js-fast-fs',
     },
     code: {
