@@ -704,9 +704,12 @@ html[data-lf-global='1'] .notice-box {
 html[data-lf-global='1'] .comment,
 html[data-lf-global='1'] .comment-content,
 html[data-lf-global='1'] .bordered {
-  background: var(--lfg-panel) !important;
   color: var(--lfg-text) !important;
   border-color: var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'] .bordered {
+  background: var(--lfg-panel) !important;
   border-radius: 10px !important;
 }
 
@@ -762,11 +765,10 @@ html[data-lf-global='1'][data-lf-page='edu'] .sidebar-menu {
 }
 
 /* ==========================================================================
-   Cards, Blog Topics, Comments, Sidebar Boxes
+   Cards, Blog Topics, Comments, Spoilers, Sidebar Boxes (/blog/entry/*)
    ========================================================================== */
 html[data-lf-global='1'] .roundbox,
-html[data-lf-global='1'] .topic,
-html[data-lf-global='1'] .comment-table {
+html[data-lf-global='1'] .topic {
   background: var(--lfg-panel) !important;
   border: 1px solid var(--lfg-border) !important;
   border-radius: 12px !important;
@@ -777,36 +779,295 @@ html[data-lf-global='1'] .comment-table {
 html[data-lf-global='1'] #sidebar .roundbox {
   margin-bottom: 16px !important;
   overflow: hidden !important;
+  padding-bottom: 8px !important;
 }
 
-html[data-lf-global='1'] .topic {
-  padding: 20px 24px !important;
-  margin-bottom: 16px !important;
+html[data-lf-global='1'] #sidebar .roundbox > ul,
+html[data-lf-global='1'] #sidebar .roundbox > div:not(.caption):not(.lt):not(.rt):not(.lb):not(.rb) {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
 }
 
-html[data-lf-global='1'] .topic .title a {
-  font-size: 20px !important;
+html[data-lf-global='1'] #sidebar .roundbox table.rtable {
+  width: 100% !important;
+  border-collapse: collapse !important;
+}
+
+html[data-lf-global='1'] #pageContent .topic {
+  padding: 22px 26px !important;
+  margin-bottom: 18px !important;
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+
+html[data-lf-global='1'] .topic .title {
+  margin: 0 0 6px !important;
+  padding: 0 !important;
+}
+
+html[data-lf-global='1'] .topic .title a,
+html[data-lf-global='1'] .topic .title p {
+  font-size: 22px !important;
   font-weight: 700 !important;
+  line-height: 1.3 !important;
   letter-spacing: -0.02em !important;
   color: var(--lfg-text) !important;
   text-decoration: none !important;
+  margin: 0 !important;
 }
 
 html[data-lf-global='1'] .topic .title a:hover {
   color: var(--lfg-link) !important;
 }
 
+html[data-lf-global='1'] .topic .info {
+  font-size: 12.5px !important;
+  color: var(--lfg-sub) !important;
+  margin-bottom: 14px !important;
+  padding-bottom: 10px !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+}
+
 html[data-lf-global='1'] .topic .content {
   border-left: 3px solid var(--lfg-border) !important;
-  padding-left: 14px !important;
+  padding: 4px 0 4px 16px !important;
+  margin: 0 0 14px !important;
+  color: var(--lfg-text) !important;
+  overflow-x: auto !important;
+  overflow-wrap: anywhere !important;
+  max-width: 100% !important;
+}
+
+html[data-lf-global='1'] .topic .content img,
+html[data-lf-global='1'] .comment-content img,
+html[data-lf-global='1'] .ttypography img {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 8px !important;
+}
+
+html[data-lf-global='1'] .topic .ttypography,
+html[data-lf-global='1'] .comment-content .ttypography {
+  font-size: 14.5px !important;
+  line-height: 1.68 !important;
   color: var(--lfg-text) !important;
 }
 
-html[data-lf-global='1'] .topic .bottom-links {
+html[data-lf-global='1'] .ttypography blockquote {
+  margin: 12px 0 !important;
+  padding: 10px 14px !important;
+  border-left: 3px solid var(--lfg-border-strong) !important;
   background: var(--lfg-elev) !important;
-  border-radius: 8px !important;
-  padding: 6px 12px !important;
+  border-radius: 0 8px 8px 0 !important;
+  color: var(--lfg-sub) !important;
+}
+
+html[data-lf-global='1'] .ttypography table {
+  border-collapse: collapse !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+}
+
+html[data-lf-global='1'] .ttypography table td,
+html[data-lf-global='1'] .ttypography table th {
+  border-color: var(--lfg-border) !important;
+  color: var(--lfg-text) !important;
+  padding: 6px 10px !important;
+}
+
+/* Editorial Spoiler blocks (heavily used on /blog/entry/2255 & tutorials) */
+html[data-lf-global='1'] .spoiler {
+  margin: 10px 0 !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 10px !important;
+  background: var(--lfg-bg) !important;
+  overflow: hidden !important;
+}
+
+html[data-lf-global='1'] .spoiler .spoiler-title {
+  display: block !important;
+  padding: 8px 12px !important;
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  border-bottom: 1px solid transparent !important;
+  cursor: pointer !important;
+}
+
+html[data-lf-global='1'] .spoiler .spoiler-content {
+  padding: 10px 14px !important;
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border-top: 1px solid var(--lfg-border) !important;
+  overflow-x: auto !important;
+}
+
+html[data-lf-global='1'] .topic .bottom-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  background: var(--lfg-elev) !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  margin-top: 12px !important;
   border: none !important;
+  min-height: 36px !important;
+  overflow: visible !important;
+  clear: both !important;
+}
+
+html[data-lf-global='1'] .topic .bottom-links .left,
+html[data-lf-global='1'] .topic .bottom-links .right {
+  float: none !important;
+  display: inline-flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+html[data-lf-global='1'] .topic .tags {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  margin: 8px 0 !important;
+}
+
+html[data-lf-global='1'] .topic .tags a {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-sub) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 999px !important;
+  padding: 2px 10px !important;
+  font-size: 11.5px !important;
+  text-decoration: none !important;
+}
+
+/* Comments section — clean single cards without double borders */
+html[data-lf-global='1'] .comments {
+  margin-top: 20px !important;
+  background: transparent !important;
+}
+
+html[data-lf-global='1'] .comments-title,
+html[data-lf-global='1'] .comments > h2,
+html[data-lf-global='1'] .comments > .title {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--lfg-text) !important;
+  margin: 0 0 12px !important;
+}
+
+html[data-lf-global='1'] .comment {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 0 10px !important;
+}
+
+html[data-lf-global='1'] .comment-table {
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  background: var(--lfg-panel) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  table-layout: fixed !important;
+}
+
+html[data-lf-global='1'] .comment-table.highlight,
+html[data-lf-global='1'] .comment-table.highlight-blue {
+  background: rgba(10, 132, 255, 0.06) !important;
+  border-color: rgba(10, 132, 255, 0.25) !important;
+}
+
+html[data-lf-global='1'] .comment-table > tbody > tr > td {
+  border: none !important;
+  background: transparent !important;
+  vertical-align: top !important;
+  padding: 12px 14px !important;
+}
+
+html[data-lf-global='1'] .comment-table > tbody > tr > td.left {
+  width: 108px !important;
+  text-align: center !important;
+  border-right: 1px solid var(--lfg-border) !important;
+  padding: 12px 8px !important;
+  font-size: 12px !important;
+}
+
+html[data-lf-global='1'] .comment-table > tbody > tr > td.right {
+  width: auto !important;
+  min-width: 0 !important;
+  overflow-x: auto !important;
+  overflow-wrap: anywhere !important;
+}
+
+html[data-lf-global='1'] .comment-table .avatar img {
+  border-radius: 50% !important;
+  border: 1px solid var(--lfg-border) !important;
+  width: 44px !important;
+  height: 44px !important;
+  object-fit: cover !important;
+}
+
+html[data-lf-global='1'] .comment-table .info {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  color: var(--lfg-sub) !important;
+  margin-bottom: 8px !important;
+  padding-bottom: 6px !important;
+  border-bottom: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'] .comment-table .comment-content {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+}
+
+html[data-lf-global='1'] .comment-table .reply {
+  margin-top: 8px !important;
+  font-size: 12px !important;
+  color: var(--lfg-sub) !important;
+}
+
+html[data-lf-global='1'] .comment-children {
+  margin-left: 20px !important;
+  padding-left: 14px !important;
+  border-left: 2px solid var(--lfg-border) !important;
+}
+
+/* Keep rank colors legible in AMOLED dark mode */
+html[data-lf-global='1'][data-lf-theme='amoled'] .user-black {
+  color: #e4e4e7 !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] .user-gray {
+  color: #a1a1aa !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] .user-legendary::first-letter {
+  color: #f4f4f5 !important;
+}
+
+html[data-lf-global='1'] .comment-box textarea,
+html[data-lf-global='1'] form.comment-form textarea {
+  width: 100% !important;
+  min-height: 100px !important;
 }
 
 html[data-lf-global='1'] .caption.titled {

@@ -159,7 +159,7 @@ export const App: React.FC = () => {
   const [problem, setProblem] = useState<ProblemData | null>(null);
   const [state, setState] = useState<ProblemState | null>(null);
 
-  const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'notes'>('description');
+  const [leftTab, setLeftTab] = useState<'description' | 'submissions' | 'materials' | 'notes'>('description');
   const [consoleTab, setConsoleTab] = useState<'testcases' | 'result'>('testcases');
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
 
