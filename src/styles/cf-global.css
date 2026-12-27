@@ -1182,7 +1182,7 @@ html[data-lf-global='1'] .topic div:has(> a.tag.notice) {
   flex-wrap: wrap !important;
   align-items: center !important;
   gap: 6px !important;
-  font-size: 0 !important;
+  font-size: 12px !important;
   margin: 12px 0 8px !important;
 }
 
@@ -1307,7 +1307,7 @@ html[data-lf-global='1'] .comments-actions-div {
   align-items: center !important;
   gap: 12px !important;
   float: none !important;
-  font-size: 0 !important; /* hides literal pipe separator */
+  font-size: 12.5px !important;
   color: var(--lfg-sub) !important;
 }
 

@@ -138,6 +138,25 @@
     }
   }
 
+  function cleanLegacySeparators() {
+    // Strip stray comma-only text nodes between tag pills instead of hiding sibling text via font-size: 0
+    document.querySelectorAll('.topic div:has(> a.tag.notice)').forEach((container) => {
+      Array.from(container.childNodes).forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE && /^[\s,]+$/.test(node.textContent ?? '')) {
+          node.remove();
+        }
+      });
+    });
+    // Strip stray pipe-only text nodes inside comment action bar instead of font-size: 0
+    document.querySelectorAll('.comments-actions-div').forEach((bar) => {
+      Array.from(bar.childNodes).forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE && /^[\s|]+$/.test(node.textContent ?? '')) {
+          node.remove();
+        }
+      });
+    });
+  }
+
   function mountGlobalNav() {
     if (!enabledState || !document.body) return;
     if (document.getElementById(NAV_ID)) {
@@ -397,6 +416,7 @@
     document.documentElement.setAttribute('data-lf-gnav', '1');
     updateThemeButtonLabel();
     enhanceNotFoundPage();
+    cleanLegacySeparators();
   }
 
   function apply(enabled: boolean, theme: 'light' | 'amoled') {

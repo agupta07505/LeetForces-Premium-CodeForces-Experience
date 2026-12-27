@@ -149,10 +149,8 @@ function initLeetForcesHost() {
         const mathml = mjEl.getAttribute('data-mathml') ?? '';
         const span = document.createElement('span');
         span.className = 'lf-math-ml';
-        span.textContent = mathml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
+        const parsed = new DOMParser().parseFromString(mathml, 'text/html');
+        span.textContent = (parsed.body.textContent ?? '').replace(/\s+/g, ' ').trim();
         mjEl.replaceWith(span);
       });
     }
