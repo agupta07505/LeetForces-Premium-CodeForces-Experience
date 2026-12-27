@@ -9,7 +9,6 @@
   if (window.self !== window.top) return;
 
   const NAV_ID = 'lf-gnav';
-  const FOOTER_ID = 'lf-gfooter';
   let currentTheme: 'light' | 'amoled' = 'light';
   let enabledState = true;
 
@@ -61,81 +60,7 @@
 
   function removeGlobalNav() {
     document.getElementById(NAV_ID)?.remove();
-    document.getElementById(FOOTER_ID)?.remove();
     document.documentElement.removeAttribute('data-lf-gnav');
-    document.documentElement.removeAttribute('data-lf-gfooter');
-  }
-
-  function mountGlobalFooter() {
-    if (!enabledState || !document.body) return;
-    if (document.getElementById(FOOTER_ID)) return;
-
-    const footer = document.createElement('footer');
-    footer.id = FOOTER_ID;
-    footer.className = 'lf-gfooter';
-
-    const inner = document.createElement('div');
-    inner.className = 'lf-gfooter-inner';
-
-    const left = document.createElement('div');
-    left.className = 'lf-gfooter-left';
-    try {
-      const icon = document.createElement('img');
-      icon.src = chrome.runtime.getURL('icons/icon32.png');
-      icon.alt = '';
-      icon.className = 'lf-gfooter-logo';
-      left.appendChild(icon);
-    } catch {
-      // ignore outside extension runtime
-    }
-    const copy = document.createElement('span');
-    copy.appendChild(document.createTextNode('LeetForces · '));
-    const author = document.createElement('a');
-    author.href = 'https://www.agupta07505.me/';
-    author.target = '_blank';
-    author.rel = 'noopener noreferrer';
-    author.textContent = 'Animesh Gupta';
-    copy.appendChild(author);
-    copy.appendChild(document.createTextNode(' · '));
-    const lic = document.createElement('a');
-    lic.href = 'https://www.gnu.org/licenses/gpl-3.0.en.html';
-    lic.target = '_blank';
-    lic.rel = 'noopener noreferrer';
-    lic.textContent = 'GPL-3.0';
-    copy.appendChild(lic);
-    left.appendChild(copy);
-
-    const right = document.createElement('nav');
-    right.className = 'lf-gfooter-links';
-    right.setAttribute('aria-label', 'Footer');
-    const links: Array<{ label: string; url: string; external?: boolean }> = [
-      { label: 'Problems', url: 'https://codeforces.com/problemset' },
-      { label: 'Contests', url: 'https://codeforces.com/contests' },
-      { label: 'Gyms', url: 'https://codeforces.com/gyms' },
-      { label: 'Rankings', url: 'https://codeforces.com/ratings' },
-      { label: 'Help', url: 'https://codeforces.com/help' },
-      { label: 'Docs', url: 'https://try-leetforces.vercel.app/', external: true },
-      {
-        label: 'GitHub',
-        url: 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience',
-        external: true,
-      },
-    ];
-    for (const item of links) {
-      const a = document.createElement('a');
-      a.href = item.url;
-      a.textContent = item.label;
-      if (item.external) {
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-      }
-      right.appendChild(a);
-    }
-
-    inner.append(left, right);
-    footer.appendChild(inner);
-    document.body.appendChild(footer);
-    document.documentElement.setAttribute('data-lf-gfooter', '1');
   }
 
   function enhanceNotFoundPage() {
@@ -472,7 +397,6 @@
     document.documentElement.setAttribute('data-lf-gnav', '1');
     updateThemeButtonLabel();
     enhanceNotFoundPage();
-    mountGlobalFooter();
   }
 
   function apply(enabled: boolean, theme: 'light' | 'amoled') {
