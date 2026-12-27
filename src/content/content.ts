@@ -298,6 +298,28 @@ function initLeetForcesHost() {
       }
     });
 
+    // Extract contest materials (Announcement, Tutorial #1, Tutorial #2, etc.) from sidebar
+    const contestMaterials: Array<{ title: string; url: string }> = [];
+    const seenMaterials = new Set<string>();
+    document.querySelectorAll<HTMLElement>('#sidebar .roundbox').forEach((box) => {
+      const heading = box.querySelector<HTMLElement>('.titled, .caption')?.textContent ?? '';
+      if (!/material/i.test(heading)) return;
+      box.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
+        const title = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
+        const rawHref = a.getAttribute('href')?.trim() ?? '';
+        if (!title || !rawHref || /^\s*javascript:/i.test(rawHref)) return;
+        let absHref = rawHref;
+        try {
+          absHref = new URL(rawHref, 'https://codeforces.com').href;
+        } catch {
+          return;
+        }
+        if (seenMaterials.has(absHref)) return;
+        seenMaterials.add(absHref);
+        contestMaterials.push({ title, url: absHref });
+      });
+    });
+
     return {
       key: urlInfo.key,
       siteType: urlInfo.siteType,
@@ -313,6 +335,7 @@ function initLeetForcesHost() {
       memoryLimitMb: parseMemoryLimitMb(memoryLimitText),
       rating,
       tags,
+      contestMaterials,
       statementHtml: normalizeSectionElement(narrativeEl),
       inputSpecHtml: normalizeSectionElement(inputSpecEl),
       outputSpecHtml: normalizeSectionElement(outputSpecEl),

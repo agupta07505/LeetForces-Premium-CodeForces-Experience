@@ -2123,6 +2123,7 @@ export const App: React.FC = () => {
             showMainPreview={showMainPreview}
             syncStatus={syncStatus}
             canRetrieveLastCode={Boolean(getLastRetrievableCode(state, state.lang))}
+            contestMaterials={problem.contestMaterials}
             onCloseMainPreview={() => setShowMainPreview(false)}
             onLangChange={handleLangChange}
             onCodeChange={handleCodeChange}

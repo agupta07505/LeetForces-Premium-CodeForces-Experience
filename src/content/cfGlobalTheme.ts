@@ -9,19 +9,23 @@
   if (window.self !== window.top) return;
 
   const NAV_ID = 'lf-gnav';
+  const FOOTER_ID = 'lf-gfooter';
   let currentTheme: 'light' | 'amoled' = 'light';
   let enabledState = true;
 
   function detectPageKind(pathname: string): string {
     const p = pathname.replace(/\/+$/, '') || '/';
+    if (/^\/(?:contestRegistration|gymRegistration)(?:\/|$)|^\/(?:contests?|gym)\/\d+\/register(?:\/|$)/.test(p)) {
+      return 'contest-reg';
+    }
     if (/^\/settings(?:\/|$)/.test(p)) return 'settings';
     if (/^\/edu(?:\/|$)/.test(p)) return 'edu';
     if (/^\/group(?:\/|$)/.test(p)) return 'group';
     if (/^\/(?:blog|topic|best-blogs)(?:\/|$)/.test(p)) return 'blog';
-    if (/^\/(?:enter|register|passwordRecovery|newPassword|registration)(?:\/|$)/.test(p)) return 'auth';
+    if (/^\/(?:enter|register|passwordRecovery|newPassword|registration|verifyEmail)(?:\/|$)/.test(p)) return 'auth';
     if (/\/(?:submit|customtest)(?:\/|$)/.test(p)) return 'submit';
-    if (/\/(?:standings|hacks|room)(?:\/|$)|^\/contests\/(?:with|writer)(?:\/|$)/.test(p)) return 'standings';
-    if (/^\/(?:friends|myFriends|talks|usertalk|notifications|favourite|lists)(?:\/|$)|^\/profile\/[^/]+\/friends/.test(p)) {
+    if (/\/(?:standings|hacks|room|virtual)(?:\/|$)|^\/contests\/(?:with|writer)(?:\/|$)/.test(p)) return 'standings';
+    if (/^\/(?:friends|myFriends|talks|usertalk|notifications|favourite|lists|search)(?:\/|$)|^\/profile\/[^/]+\/friends/.test(p)) {
       return 'friends';
     }
     return 'default';
@@ -32,8 +36,8 @@
     if (p === '/') return 'home';
     if (/^\/problemset\/status/.test(p) || /^\/submissions(?:\/|$)/.test(p)) return 'submissions';
     if (/^\/problemset(?:\/|$)/.test(p)) return 'problems';
-    if (/^\/contests?(?:\/|$)/.test(p)) return 'contests';
-    if (/^\/gyms?(?:\/|$)/.test(p)) return 'gyms';
+    if (/^\/contests?(?:\/|$)|^\/contestRegistration(?:\/|$)/.test(p)) return 'contests';
+    if (/^\/gyms?(?:\/|$)|^\/gymRegistration(?:\/|$)/.test(p)) return 'gyms';
     if (/^\/ratings(?:\/|$)/.test(p)) return 'rankings';
     if (/^\/(?:top|recent-actions|blog|topic|best-blogs)(?:\/|$)/.test(p)) return 'discuss';
     if (/^\/(?:edu|catalog|groups?|calendar|apiHelp|help)(?:\/|$)/.test(p)) return 'more';
@@ -57,7 +61,148 @@
 
   function removeGlobalNav() {
     document.getElementById(NAV_ID)?.remove();
+    document.getElementById(FOOTER_ID)?.remove();
     document.documentElement.removeAttribute('data-lf-gnav');
+    document.documentElement.removeAttribute('data-lf-gfooter');
+  }
+
+  function mountGlobalFooter() {
+    if (!enabledState || !document.body) return;
+    if (document.getElementById(FOOTER_ID)) return;
+
+    const footer = document.createElement('footer');
+    footer.id = FOOTER_ID;
+    footer.className = 'lf-gfooter';
+
+    const inner = document.createElement('div');
+    inner.className = 'lf-gfooter-inner';
+
+    const left = document.createElement('div');
+    left.className = 'lf-gfooter-left';
+    try {
+      const icon = document.createElement('img');
+      icon.src = chrome.runtime.getURL('icons/icon32.png');
+      icon.alt = '';
+      icon.className = 'lf-gfooter-logo';
+      left.appendChild(icon);
+    } catch {
+      // ignore outside extension runtime
+    }
+    const copy = document.createElement('span');
+    copy.appendChild(document.createTextNode('LeetForces · '));
+    const author = document.createElement('a');
+    author.href = 'https://www.agupta07505.me/';
+    author.target = '_blank';
+    author.rel = 'noopener noreferrer';
+    author.textContent = 'Animesh Gupta';
+    copy.appendChild(author);
+    copy.appendChild(document.createTextNode(' · '));
+    const lic = document.createElement('a');
+    lic.href = 'https://www.gnu.org/licenses/gpl-3.0.en.html';
+    lic.target = '_blank';
+    lic.rel = 'noopener noreferrer';
+    lic.textContent = 'GPL-3.0';
+    copy.appendChild(lic);
+    left.appendChild(copy);
+
+    const right = document.createElement('nav');
+    right.className = 'lf-gfooter-links';
+    right.setAttribute('aria-label', 'Footer');
+    const links: Array<{ label: string; url: string; external?: boolean }> = [
+      { label: 'Problems', url: 'https://codeforces.com/problemset' },
+      { label: 'Contests', url: 'https://codeforces.com/contests' },
+      { label: 'Gyms', url: 'https://codeforces.com/gyms' },
+      { label: 'Rankings', url: 'https://codeforces.com/ratings' },
+      { label: 'Help', url: 'https://codeforces.com/help' },
+      { label: 'Docs', url: 'https://try-leetforces.vercel.app/', external: true },
+      {
+        label: 'GitHub',
+        url: 'https://github.com/agupta07505/LeetForces-Premium-CodeForces-Experience',
+        external: true,
+      },
+    ];
+    for (const item of links) {
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.textContent = item.label;
+      if (item.external) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      right.appendChild(a);
+    }
+
+    inner.append(left, right);
+    footer.appendChild(inner);
+    document.body.appendChild(footer);
+    document.documentElement.setAttribute('data-lf-gfooter', '1');
+  }
+
+  function enhanceNotFoundPage() {
+    if (!enabledState || !document.body) return;
+    if (document.getElementById('lf-notfound-card')) return;
+    const pageContent = document.getElementById('pageContent');
+    if (!pageContent || pageContent.querySelector('form')) return;
+
+    const rawText = (pageContent.textContent || '').replace(/\s+/g, ' ').trim();
+    const titleText = document.title || '';
+    const isTitle404 = /\b404\b|not found/i.test(titleText);
+    const isBodyNotFound =
+      rawText.length > 0 &&
+      rawText.length < 420 &&
+      /\b(?:requested page not found|page not found|404\b|no such (?:user|contest|problem|blog|group|course|entry)|cannot find|does(?:n't| not) exist|not found)\b/i.test(
+        rawText
+      );
+    if (!isTitle404 && !isBodyNotFound) return;
+
+    document.documentElement.setAttribute('data-lf-page', 'notfound');
+    const card = document.createElement('div');
+    card.id = 'lf-notfound-card';
+    card.className = 'lf-notfound-card';
+
+    const code = document.createElement('div');
+    code.className = 'lf-notfound-code';
+    code.textContent = '404';
+
+    const heading = document.createElement('h1');
+    heading.className = 'lf-notfound-title';
+    heading.textContent = 'Page not found';
+
+    const desc = document.createElement('p');
+    desc.className = 'lf-notfound-desc';
+    desc.textContent =
+      rawText && rawText.length < 180
+        ? rawText
+        : 'The Codeforces page you requested does not exist or may have moved.';
+
+    const actions = document.createElement('div');
+    actions.className = 'lf-notfound-actions';
+
+    const homeBtn = document.createElement('a');
+    homeBtn.href = 'https://codeforces.com/';
+    homeBtn.className = 'lf-gnav-btn lf-gnav-btn-primary';
+    homeBtn.textContent = 'Go Home';
+
+    const probBtn = document.createElement('a');
+    probBtn.href = 'https://codeforces.com/problemset';
+    probBtn.className = 'lf-gnav-btn';
+    probBtn.textContent = 'Browse Problems';
+
+    const contestBtn = document.createElement('a');
+    contestBtn.href = 'https://codeforces.com/contests';
+    contestBtn.className = 'lf-gnav-btn';
+    contestBtn.textContent = 'View Contests';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'lf-gnav-btn';
+    backBtn.textContent = 'Go Back';
+    backBtn.addEventListener('click', () => window.history.back());
+
+    actions.append(homeBtn, probBtn, contestBtn, backBtn);
+    card.append(code, heading, desc, actions);
+
+    pageContent.replaceChildren(card);
   }
 
   function updateThemeButtonLabel() {
@@ -326,6 +471,8 @@
     document.body.insertBefore(header, document.body.firstChild);
     document.documentElement.setAttribute('data-lf-gnav', '1');
     updateThemeButtonLabel();
+    enhanceNotFoundPage();
+    mountGlobalFooter();
   }
 
   function apply(enabled: boolean, theme: 'light' | 'amoled') {

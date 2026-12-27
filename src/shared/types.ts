@@ -51,6 +51,11 @@ export interface CompilerOption {
   lang: SupportedLang;
 }
 
+export interface ContestMaterial {
+  title: string;
+  url: string;
+}
+
 export interface ProblemData {
   key: string; // e.g., "contest:1950:A" or "gym:104000:B"
   siteType: ProblemSiteType;
@@ -66,6 +71,7 @@ export interface ProblemData {
   memoryLimitMb: number;
   rating: number | null;
   tags: string[];
+  contestMaterials?: ContestMaterial[];
   statementHtml: string; // Sanitized inner HTML of problem statement parts
   inputSpecHtml: string;
   outputSpecHtml: string;

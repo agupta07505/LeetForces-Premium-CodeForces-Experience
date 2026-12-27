@@ -451,7 +451,8 @@ html[data-lf-global='1'][data-lf-page='settings'] #pageContent,
 html[data-lf-global='1'][data-lf-page='edu'] #pageContent,
 html[data-lf-global='1'][data-lf-page='group'] #pageContent,
 html[data-lf-global='1'][data-lf-page='submit'] #pageContent,
-html[data-lf-global='1'][data-lf-page='friends'] #pageContent {
+html[data-lf-global='1'][data-lf-page='friends'] #pageContent,
+html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent {
   background: var(--lfg-panel) !important;
   border: 1px solid var(--lfg-border) !important;
   border-radius: 14px !important;
@@ -464,11 +465,94 @@ html[data-lf-global='1'][data-lf-page='settings'] #pageContent h2,
 html[data-lf-global='1'][data-lf-page='settings'] #pageContent h3,
 html[data-lf-global='1'][data-lf-page='edu'] #pageContent h1,
 html[data-lf-global='1'][data-lf-page='edu'] #pageContent h2,
-html[data-lf-global='1'][data-lf-page='group'] #pageContent h2 {
+html[data-lf-global='1'][data-lf-page='group'] #pageContent h2,
+html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent h2,
+html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent h3 {
   font-weight: 700 !important;
   letter-spacing: -0.02em !important;
   color: var(--lfg-text) !important;
   margin-top: 0 !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] #pageContent {
+  max-width: 780px !important;
+  margin: 12px auto 32px !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] #sidebar {
+  display: none !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] .content-with-sidebar {
+  margin-right: auto !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] .ttypography {
+  font-size: 14px !important;
+  line-height: 1.65 !important;
+  color: var(--lfg-text) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='contest-reg'] .contest-reg-form,
+html[data-lf-global='1'][data-lf-page='contest-reg'] form {
+  margin-top: 18px !important;
+  padding-top: 16px !important;
+  border-top: 1px solid var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'][data-lf-page='notfound'] #sidebar {
+  display: none !important;
+}
+
+html[data-lf-global='1'][data-lf-page='notfound'] #pageContent,
+html[data-lf-global='1'][data-lf-page='notfound'] .content-with-sidebar {
+  margin: 0 auto !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.lf-notfound-card {
+  max-width: 520px;
+  margin: 56px auto 72px;
+  padding: 40px 32px;
+  border-radius: 16px;
+  border: 1px solid var(--lfg-border);
+  background: var(--lfg-panel);
+  box-shadow: var(--lfg-shadow);
+  text-align: center;
+}
+
+.lf-notfound-code {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--lfg-text);
+  margin-bottom: 10px;
+}
+
+.lf-notfound-title {
+  margin: 0 0 8px !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--lfg-text) !important;
+}
+
+.lf-notfound-desc {
+  margin: 0 0 24px !important;
+  font-size: 13.5px !important;
+  line-height: 1.55 !important;
+  color: var(--lfg-sub) !important;
+}
+
+.lf-notfound-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 html[data-lf-global='1'][data-lf-page='settings'] .second-level-menu,
@@ -536,11 +620,16 @@ html[data-lf-global='1'] .meta {
   color: var(--lfg-sub) !important;
 }
 
-/* Auth Pages (/enter, /register, /passwordRecovery) */
+/* Auth Pages (/enter, /register, /passwordRecovery, /verifyEmail) */
+html[data-lf-global='1'][data-lf-page='auth'] #body {
+  min-height: calc(100vh - 140px) !important;
+}
+
 html[data-lf-global='1'][data-lf-page='auth'] .enterForm,
 html[data-lf-global='1'][data-lf-page='auth'] .registrationForm,
 html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form#enterForm),
-html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form.registrationForm) {
+html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form.registrationForm),
+html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form[action*='passwordRecovery']) {
   max-width: 480px !important;
   margin: 28px auto !important;
   padding: 28px 32px !important;
@@ -550,9 +639,94 @@ html[data-lf-global='1'][data-lf-page='auth'] .roundbox:has(form.registrationFor
   box-shadow: var(--lfg-shadow) !important;
 }
 
+html[data-lf-global='1'][data-lf-page='auth'] table.table-form {
+  width: 100% !important;
+}
+
 html[data-lf-global='1'][data-lf-page='auth'] table.table-form td.field-name {
-  width: 120px !important;
+  width: 130px !important;
   text-align: left !important;
+  padding-left: 0 !important;
+}
+
+html[data-lf-global='1'][data-lf-page='auth'] table.table-form input[type='text'],
+html[data-lf-global='1'][data-lf-page='auth'] table.table-form input[type='password'],
+html[data-lf-global='1'][data-lf-page='auth'] table.table-form input[type='email'] {
+  width: 100% !important;
+}
+
+html[data-lf-global='1'][data-lf-page='auth'] .bottom-links {
+  margin-top: 14px !important;
+  padding-top: 12px !important;
+  border-top: 1px solid var(--lfg-border) !important;
+  background: transparent !important;
+}
+
+/* Settings & Profile Details — clean inputs, checkboxes, file upload & dark mode */
+html[data-lf-global='1'][data-lf-page='settings'] #body input[type='checkbox'],
+html[data-lf-global='1'][data-lf-page='settings'] #body input[type='radio'],
+html[data-lf-global='1'][data-lf-page='contest-reg'] #body input[type='checkbox'],
+html[data-lf-global='1'][data-lf-page='contest-reg'] #body input[type='radio'],
+html[data-lf-global='1'][data-lf-page='auth'] #body input[type='checkbox'],
+html[data-lf-global='1'][data-lf-page='auth'] #body input[type='radio'] {
+  width: auto !important;
+  min-height: auto !important;
+  padding: 0 !important;
+  accent-color: var(--lfg-link) !important;
+  vertical-align: middle !important;
+}
+
+html[data-lf-global='1'] #body input[type='file'] {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  border: 1px dashed var(--lfg-border-strong) !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  font-size: 12.5px !important;
+}
+
+html[data-lf-global='1'] #pageContent .content-with-sidebar,
+html[data-lf-global='1'] .content-with-sidebar {
+  box-sizing: border-box !important;
+}
+
+/* Dark / Light polish for alerts, comments, notices, bordered blocks & tables */
+html[data-lf-global='1'] .alert,
+html[data-lf-global='1'] .message,
+html[data-lf-global='1'] .notice-box {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  border: 1px solid var(--lfg-border) !important;
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+}
+
+html[data-lf-global='1'] .comment,
+html[data-lf-global='1'] .comment-content,
+html[data-lf-global='1'] .bordered {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border-color: var(--lfg-border) !important;
+  border-radius: 10px !important;
+}
+
+html[data-lf-global='1'][data-lf-theme='amoled'] .ttypography table th,
+html[data-lf-global='1'][data-lf-theme='amoled'] .ttypography table td,
+html[data-lf-global='1'][data-lf-theme='amoled'] .contest-state-phase,
+html[data-lf-global='1'][data-lf-theme='amoled'] .contest-state-regular,
+html[data-lf-global='1'][data-lf-theme='amoled'] .highlight-blue,
+html[data-lf-global='1'][data-lf-theme='amoled'] .roundbox.highlight-blue {
+  background: var(--lfg-elev) !important;
+  color: var(--lfg-text) !important;
+  border-color: var(--lfg-border) !important;
+}
+
+html[data-lf-global='1'] #body .chzn-container .chzn-single,
+html[data-lf-global='1'] #body .chzn-container .chzn-drop {
+  background: var(--lfg-panel) !important;
+  color: var(--lfg-text) !important;
+  border: 1px solid var(--lfg-border-strong) !important;
+  border-radius: 8px !important;
 }
 
 /* Edu Courses & Enroll Pages */
@@ -827,7 +1001,67 @@ html[data-lf-global='1'] .ttypography a {
   color: var(--lfg-link) !important;
 }
 
-html[data-lf-global='1'] #footer {
+/* Modern Unified Footer (#lf-gfooter) */
+html[data-lf-gfooter='1'] #footer {
+  display: none !important;
+}
+
+#lf-gfooter.lf-gfooter {
+  border-top: 1px solid var(--lfg-border);
+  background: var(--lfg-panel);
+  color: var(--lfg-muted);
+  margin-top: 40px;
+  padding: 18px 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 12.5px;
+}
+
+.lf-gfooter-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lf-gfooter-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lfg-muted);
+}
+
+.lf-gfooter-logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  display: block;
+}
+
+.lf-gfooter-left a,
+.lf-gfooter-links a {
+  color: var(--lfg-sub) !important;
+  text-decoration: none !important;
+  font-weight: 500;
+  transition: color 0.12s ease;
+}
+
+.lf-gfooter-left a:hover,
+.lf-gfooter-links a:hover {
+  color: var(--lfg-text) !important;
+}
+
+.lf-gfooter-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+html[data-lf-global='1']:not([data-lf-gfooter='1']) #footer {
   border-top: 1px solid var(--lfg-border) !important;
   color: var(--lfg-muted) !important;
   background: transparent !important;

@@ -451,12 +451,31 @@ export const ProfileApp: React.FC = () => {
 
   const handleShare = async () => {
     const url = `https://codeforces.com/profile/${encodeURIComponent(profileHandle)}`;
+    let copied = false;
     try {
       await navigator.clipboard.writeText(url);
-      setCopiedShare(true);
-      window.setTimeout(() => setCopiedShare(false), 1600);
+      copied = true;
     } catch {
-      // ignore
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedShare(true);
+      window.setTimeout(() => setCopiedShare(false), 1800);
+    } else {
+      window.prompt('Copy profile link:', url);
     }
   };
 

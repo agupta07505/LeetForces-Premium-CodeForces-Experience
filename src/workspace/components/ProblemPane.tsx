@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 import {
+  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -128,6 +129,8 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
   onOpenAbout,
 }) => {
   const diff = getDifficultyInfo(problem.rating);
+  const [showMaterials, setShowMaterials] = useState(false);
+  const materials = problem.contestMaterials ?? [];
 
   return (
     <section
@@ -293,6 +296,48 @@ export const ProblemPane: React.FC<ProblemPaneProps> = ({
                     <span key={tag} className="lf-tag">
                       {tag}
                     </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {materials.length > 0 && (
+            <div className="lf-topics-footer" style={{ marginTop: problem.tags.length > 0 ? 0 : 18 }}>
+              <button
+                type="button"
+                className="lf-topics-toggle"
+                onClick={() => setShowMaterials((v) => !v)}
+                aria-expanded={showMaterials}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                  <BookOpen size={13} />
+                  <span>Contest materials</span>
+                  <span className="lf-tab-count">{materials.length}</span>
+                </span>
+                {showMaterials ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </button>
+              {showMaterials && (
+                <div className="lf-tags-row" style={{ marginTop: 10, marginBottom: 0, gap: 8 }}>
+                  {materials.map((m) => (
+                    <a
+                      key={m.url}
+                      href={m.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="lf-tag"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        textDecoration: 'none',
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>{m.title}</span>
+                      <ExternalLink size={11} style={{ color: 'var(--text-muted)' }} />
+                    </a>
                   ))}
                 </div>
               )}
