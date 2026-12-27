@@ -33,7 +33,61 @@ export const JAVA_PARAM_TYPES: Array<Exclude<JavaTypeName, 'void'>> = JAVA_RETUR
 );
 
 const INT_REGEX = /^[+-]?\d+$/;
+const LEADING_ZERO_REGEX = /^[+-]?0\d+$/;
 const FLOAT_REGEX = /^[+-]?(?:\d+\.\d+|\d+[eE][+-]?\d+|\d+\.\d+[eE][+-]?\d+)$/;
+
+interface InputSpecHints {
+  preferLong: boolean;
+  expectsSingleString: boolean;
+  expectsTwoStrings: boolean;
+  expectsNAndString: boolean;
+  expectsNStrings: boolean;
+  expectsChar: boolean;
+  expectsDouble: boolean;
+}
+
+function hasLeadingZeroDigits(tok: string): boolean {
+  return LEADING_ZERO_REGEX.test(tok);
+}
+
+function isPlainInt64(tok: string): boolean {
+  return INT_REGEX.test(tok) && !hasLeadingZeroDigits(tok) && isInt64(tok);
+}
+
+function analyzeInputSpecHints(inputSpecText: string): InputSpecHints {
+  const lower = inputSpecText.replace(/\s+/g, ' ').toLowerCase();
+  const expectsTwoStrings =
+    /\btwo\s+(?:non-empty\s+|binary\s+)?strings?\b/.test(lower) ||
+    /\bstrings?\s+\$?[a-z]\$?\s+and\s+\$?[a-z]\$?\b/.test(lower);
+  const expectsNStrings =
+    /\b\$?n\$?\s+(?:lines?|strings?|words?|names?)\b/.test(lower) &&
+    /\b(?:strings?|words?|team|names?)\b/.test(lower);
+  const expectsNAndString =
+    !expectsNStrings &&
+    /\binteger\s+\$?n\$?\b/.test(lower) &&
+    /\b(?:binary\s+string|digit\s+string|string\s+(?:of\s+length\s+\$?n\$?|consisting|composed|made|containing)|length\s+\$?n\$?\s+string|string\s+\$?s\$?)\b/.test(
+      lower
+    );
+  const mentionsStringType =
+    /\b(?:binary\s+string|digit\s+string|non-empty\s+string|single\s+string|a\s+string|the\s+string|string\s+\$?[a-z]\$?|sequence\s+of\s+characters|word|consisting\s+of\s+(?:characters|digits|zeros|ones|letters)|characters?\s*['"‘’“”]?[01]['"‘’“”]?\s*(?:and|or|,)\s*['"‘’“”]?[01]['"‘’“”]?)\b/.test(
+      lower
+    );
+  const expectsSingleString =
+    !expectsTwoStrings && !expectsNStrings && !expectsNAndString && mentionsStringType;
+  const expectsChar = /\bsingle\s+character\b/.test(lower) && !mentionsStringType;
+  const expectsDouble =
+    /\breal\s+numbers?\b|\bfloating[- ]?point\b|\bdecimal\s+numbers?\b/.test(lower);
+
+  return {
+    preferLong: inputMentionsLongNumbers(inputSpecText),
+    expectsSingleString,
+    expectsTwoStrings,
+    expectsNAndString,
+    expectsNStrings,
+    expectsChar,
+    expectsDouble,
+  };
+}
 
 function isSafeInt32(tok: string): boolean {
   if (!INT_REGEX.test(tok)) return false;
@@ -79,20 +133,21 @@ function detectMultiTestCases(inputSpecText: string, samples: SampleTestCase[]):
 
   if (!explicitMulti) return false;
 
-  // Sanity check against sample 1: first line should be a positive integer t >= 1
+  // Sanity check across all samples: every non-empty sample should start with a valid count t >= 1
   if (samples.length === 0) return true;
-  const s1Lines = splitNonEmptyLines(samples[0].input);
-  if (s1Lines.length < 2) return false;
-  const firstTokens = splitTokens(s1Lines[0]);
-  if (firstTokens.length !== 1 || !INT_REGEX.test(firstTokens[0])) return false;
-  const t = Number(firstTokens[0]);
-  if (!Number.isInteger(t) || t < 1 || t > 10000) return false;
-  const remainingLines = s1Lines.length - 1;
-  if (remainingLines < t) return false;
+  for (const sample of samples) {
+    const lines = splitNonEmptyLines(sample.input);
+    if (lines.length < 2) return false;
+    const firstTokens = splitTokens(lines[0]);
+    if (firstTokens.length !== 1 || !isPlainInt64(firstTokens[0])) return false;
+    const t = Number(firstTokens[0]);
+    if (!Number.isInteger(t) || t < 1 || t > 10000) return false;
+    const remainingLines = lines.length - 1;
+    if (remainingLines < t) return false;
 
-  // Check if output also looks compatible with t testcases (at least t lines, or t outputs)
-  const outLines = splitNonEmptyLines(samples[0].expectedOutput);
-  if (outLines.length > 0 && outLines.length < t) return false;
+    const outLines = splitNonEmptyLines(sample.expectedOutput);
+    if (outLines.length > 0 && outLines.length < t) return false;
+  }
   return true;
 }
 
@@ -158,9 +213,10 @@ function inferOutputType(
 
     if (allSingleToken) {
       if (allTokens.every((tok) => INT_REGEX.test(tok))) {
+        const hasLeadingZero = allTokens.some(hasLeadingZeroDigits);
         const needsLong = allTokens.some((tok) => !isSafeInt32(tok));
         const validInt64 = allTokens.every((tok) => isInt64(tok));
-        if (validInt64) {
+        if (!hasLeadingZero && validInt64) {
           return {
             returnType: needsLong ? 'long' : 'int',
             booleanTrue: 'true',
@@ -203,7 +259,7 @@ function inferOutputType(
     }
 
     // Multiple tokens on a single line -> array or String
-    if (allTokens.every((tok) => INT_REGEX.test(tok) && isInt64(tok))) {
+    if (allTokens.every((tok) => isPlainInt64(tok))) {
       const needsLong = allTokens.some((tok) => !isSafeInt32(tok));
       return {
         returnType: needsLong ? 'long[]' : 'int[]',
@@ -236,7 +292,7 @@ function inferOutputType(
     const out1Lines = splitNonEmptyLines(outputs[0]);
     if (out1Lines.every((l) => splitTokens(l).length === 1)) {
       const allToks = out1Lines.flatMap(splitTokens);
-      if (allToks.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+      if (allToks.every((t) => isPlainInt64(t))) {
         return {
           returnType: allToks.some((t) => !isSafeInt32(t)) ? 'long[]' : 'int[]',
           booleanTrue: 'true',
@@ -312,15 +368,77 @@ export function detectBooleanOutputFormat(
   return null;
 }
 
+function widenScalarType(a: JavaTypeName, b: JavaTypeName): JavaTypeName | null {
+  if (a === b) return a;
+  const pair = new Set([a, b]);
+  if (pair.has('int') && pair.has('long')) return 'long';
+  if ((pair.has('int') || pair.has('long')) && pair.has('double')) return 'double';
+  if (
+    pair.has('String') &&
+    (pair.has('int') || pair.has('long') || pair.has('double') || pair.has('char'))
+  ) {
+    return 'String';
+  }
+  if (pair.has('char') && pair.has('String')) return 'String';
+  if (pair.has('int[]') && pair.has('long[]')) return 'long[]';
+  if ((pair.has('int[]') || pair.has('long[]')) && pair.has('double[]')) return 'double[]';
+  if (
+    pair.has('String[]') &&
+    (pair.has('int[]') || pair.has('long[]') || pair.has('double[]') || pair.has('char[]'))
+  ) {
+    return 'String[]';
+  }
+  if (pair.has('int[][]') && pair.has('long[][]')) return 'long[][]';
+  return null;
+}
+
+function unifyParamSpecs(base: JavaParamSpec[], next: JavaParamSpec[]): JavaParamSpec[] | null {
+  if (base.length !== next.length) return null;
+  const merged: JavaParamSpec[] = [];
+  for (let i = 0; i < base.length; i++) {
+    const a = base[i];
+    const b = next[i];
+    if (a.type === b.type && a.readMode === b.readMode) {
+      merged.push(a);
+      continue;
+    }
+    // Special cross-sample case (e.g., 43A Football): Sample 1 has n=1 with 1 string ("ABC"),
+    // Sample 2 has n=5 with 5 strings ("A", "ABA", ...). Promote scalar -> array-by-prev-param!
+    if (
+      i > 0 &&
+      (a.type === 'int' || a.type === 'long' || a.type === 'String' || a.type === 'double') &&
+      b.readMode === 'array-by-prev-param' &&
+      b.type === `${a.type}[]`
+    ) {
+      merged.push(b);
+      continue;
+    }
+    if (
+      i > 0 &&
+      (b.type === 'int' || b.type === 'long' || b.type === 'String' || b.type === 'double') &&
+      a.readMode === 'array-by-prev-param' &&
+      a.type === `${b.type}[]`
+    ) {
+      merged.push(a);
+      continue;
+    }
+    if (a.readMode !== b.readMode) return null;
+    const widened = widenScalarType(a.type, b.type);
+    if (!widened) return null;
+    merged.push({ ...a, type: widened as Exclude<JavaTypeName, 'void'> });
+  }
+  return merged;
+}
+
 function inferCaseParams(
   caseLines: string[],
-  preferLongValues: boolean
+  hints: InputSpecHints
 ): { params: JavaParamSpec[]; reason: string } | null {
   if (caseLines.length === 0) return null;
   const tokRows = caseLines.map(splitTokens);
   const intType = (toks: string[]): 'int' | 'long' => {
     if (toks.some((t) => !isSafeInt32(t))) return 'long';
-    return preferLongValues ? 'long' : 'int';
+    return hints.preferLong ? 'long' : 'int';
   };
   const arrType = (toks: string[]): 'int[]' | 'long[]' =>
     intType(toks) === 'long' ? 'long[]' : 'int[]';
@@ -329,13 +447,29 @@ function inferCaseParams(
   if (tokRows.length === 1) {
     const row = tokRows[0];
     if (row.length === 1) {
-      if (INT_REGEX.test(row[0]) && isInt64(row[0])) {
+      const tok = row[0];
+      // Statement explicitly says string, or leading zero (e.g. 96A "001001"), never parse as int!
+      if (hints.expectsSingleString || hasLeadingZeroDigits(tok)) {
+        return {
+          params: [{ name: 's', type: 'String', readMode: 'scalar' }],
+          reason: hasLeadingZeroDigits(tok)
+            ? 'Detected digit/binary string with leading zeros.'
+            : 'Detected single string input from statement.',
+        };
+      }
+      if (hints.expectsChar && tok.length === 1) {
+        return {
+          params: [{ name: 'c', type: 'char', readMode: 'scalar' }],
+          reason: 'Detected single character input.',
+        };
+      }
+      if (isPlainInt64(tok) && !hints.expectsDouble) {
         return {
           params: [{ name: 'n', type: intType(row), readMode: 'scalar' }],
           reason: 'Detected single integer input per test case.',
         };
       }
-      if (FLOAT_REGEX.test(row[0])) {
+      if (FLOAT_REGEX.test(tok) || (hints.expectsDouble && isPlainInt64(tok))) {
         return {
           params: [{ name: 'x', type: 'double', readMode: 'scalar' }],
           reason: 'Detected single floating-point input per test case.',
@@ -346,24 +480,24 @@ function inferCaseParams(
         reason: 'Detected single string token per test case.',
       };
     }
-    if (row.length >= 2 && row.length <= 4 && row.every((t) => INT_REGEX.test(t) && isInt64(t))) {
-      const names = ['a', 'b', 'c', 'd'];
-      return {
-        params: row.map((_, i) => ({
-          name: names[i],
-          type: intType([row[i]]),
-          readMode: 'scalar' as const,
-        })),
-        reason: `Detected ${row.length} integers on a single line.`,
-      };
-    }
-    if (row.length === 2 && row.every((t) => !INT_REGEX.test(t))) {
+    if (row.length === 2 && (hints.expectsTwoStrings || row.every((t) => !isPlainInt64(t)))) {
       return {
         params: [
           { name: 's', type: 'String', readMode: 'scalar' },
           { name: 't', type: 'String', readMode: 'scalar' },
         ],
         reason: 'Detected two string inputs on a single line.',
+      };
+    }
+    if (row.length >= 2 && row.length <= 4 && row.every((t) => isPlainInt64(t))) {
+      const names = ['a', 'b', 'c', 'd'];
+      return {
+        params: row.map((_, i) => ({
+          name: names[i],
+          type: hints.expectsDouble ? 'double' : intType([row[i]]),
+          readMode: 'scalar' as const,
+        })),
+        reason: `Detected ${row.length} numeric values on a single line.`,
       };
     }
     return {
@@ -377,10 +511,25 @@ function inferCaseParams(
     const r0 = tokRows[0];
     const r1 = tokRows[1];
 
+    // 2e (checked first!): two strings on separate lines — e.g. binary/digit strings "1010\n0101"
+    if (
+      r0.length === 1 &&
+      r1.length === 1 &&
+      (hints.expectsTwoStrings || (!isPlainInt64(r0[0]) && !isPlainInt64(r1[0])))
+    ) {
+      return {
+        params: [
+          { name: 's', type: 'String', readMode: 'scalar' },
+          { name: 't', type: 'String', readMode: 'scalar' },
+        ],
+        reason: 'Detected two string inputs on separate lines.',
+      };
+    }
+
     // 2a: n \n a1 a2 ... an
-    if (r0.length === 1 && INT_REGEX.test(r0[0])) {
+    if (r0.length === 1 && isPlainInt64(r0[0])) {
       const n = Number(r0[0]);
-      if (n === r1.length && n >= 1 && r1.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+      if (n === r1.length && n >= 1 && r1.every((t) => isPlainInt64(t)) && !hints.expectsNStrings && !hints.expectsNAndString) {
         return {
           params: [
             { name: 'n', type: 'int', readMode: 'scalar' },
@@ -389,9 +538,25 @@ function inferCaseParams(
           reason: 'Detected length n followed by an integer array.',
         };
       }
-      // 2b: n \n string (common CF string problems!)
-      if (r1.length === 1 && (!INT_REGEX.test(r1[0]) || r1[0].length === n)) {
-        if (!INT_REGEX.test(r1[0]) || (n > 1 && /^[01]+$/.test(r1[0]) && r1[0].length === n)) {
+      // 2a-str: n=1 followed by a single string when statement says n strings (e.g., 43A Football sample 1)
+      if (hints.expectsNStrings && n === 1 && r1.length === 1) {
+        return {
+          params: [
+            { name: 'n', type: 'int', readMode: 'scalar' },
+            { name: 'items', type: 'String[]', readMode: 'array-by-prev-param', lenParam: 'n' },
+          ],
+          reason: 'Detected n followed by n string lines.',
+        };
+      }
+      // 2b: n \n string (common CF string problems, including binary/digit strings & leading zeros!)
+      if (r1.length === 1) {
+        const tok1 = r1[0];
+        const isDigitString =
+          hasLeadingZeroDigits(tok1) ||
+          hints.expectsNAndString ||
+          (r1[0].length === n && n > 1 && /^[01]+$/.test(tok1)) ||
+          (hints.expectsSingleString && !isPlainInt64(tok1));
+        if (!isPlainInt64(tok1) || isDigitString) {
           return {
             params: [
               { name: 'n', type: 'int', readMode: 'scalar' },
@@ -402,7 +567,7 @@ function inferCaseParams(
         }
       }
       // 2c: n \n m (two scalars on separate lines)
-      if (r1.length === 1 && INT_REGEX.test(r1[0]) && isInt64(r1[0])) {
+      if (r1.length === 1 && isPlainInt64(r1[0])) {
         return {
           params: [
             { name: 'n', type: intType(r0), readMode: 'scalar' },
@@ -414,9 +579,9 @@ function inferCaseParams(
     }
 
     // 2d: n k \n a1 a2 ... an
-    if (r0.length === 2 && r0.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+    if (r0.length === 2 && r0.every((t) => isPlainInt64(t))) {
       const n = Number(r0[0]);
-      if (n === r1.length && n >= 1 && r1.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+      if (n === r1.length && n >= 1 && r1.every((t) => isPlainInt64(t))) {
         return {
           params: [
             { name: 'n', type: 'int', readMode: 'scalar' },
@@ -426,7 +591,7 @@ function inferCaseParams(
           reason: 'Detected n, k followed by an integer array of length n.',
         };
       }
-      if (r1.length === 1 && !INT_REGEX.test(r1[0])) {
+      if (r1.length === 1 && (!isPlainInt64(r1[0]) || hasLeadingZeroDigits(r1[0]) || hints.expectsNAndString)) {
         return {
           params: [
             { name: 'n', type: 'int', readMode: 'scalar' },
@@ -438,21 +603,10 @@ function inferCaseParams(
       }
     }
 
-    // 2e: two strings on separate lines
-    if (r0.length === 1 && r1.length === 1 && !INT_REGEX.test(r0[0]) && !INT_REGEX.test(r1[0])) {
-      return {
-        params: [
-          { name: 's', type: 'String', readMode: 'scalar' },
-          { name: 't', type: 'String', readMode: 'scalar' },
-        ],
-        reason: 'Detected two string inputs on separate lines.',
-      };
-    }
-
     // 2f: 3 ints header (n m k) + array of length n
-    if (r0.length === 3 && r0.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+    if (r0.length === 3 && r0.every((t) => isPlainInt64(t))) {
       const n = Number(r0[0]);
-      if (n === r1.length && n >= 1 && r1.every((t) => INT_REGEX.test(t) && isInt64(t))) {
+      if (n === r1.length && n >= 1 && r1.every((t) => isPlainInt64(t))) {
         return {
           params: [
             { name: 'n', type: 'int', readMode: 'scalar' },
@@ -467,14 +621,14 @@ function inferCaseParams(
   }
 
   // Pattern 3: Three lines -> n \n a[n] \n b[n]
-  if (tokRows.length === 3 && tokRows[0].length === 1 && INT_REGEX.test(tokRows[0][0])) {
+  if (tokRows.length === 3 && tokRows[0].length === 1 && isPlainInt64(tokRows[0][0])) {
     const n = Number(tokRows[0][0]);
     if (
       n >= 1 &&
       tokRows[1].length === n &&
       tokRows[2].length === n &&
-      tokRows[1].every((t) => INT_REGEX.test(t) && isInt64(t)) &&
-      tokRows[2].every((t) => INT_REGEX.test(t) && isInt64(t))
+      tokRows[1].every((t) => isPlainInt64(t)) &&
+      tokRows[2].every((t) => isPlainInt64(t))
     ) {
       return {
         params: [
@@ -488,12 +642,12 @@ function inferCaseParams(
   }
 
   // Pattern 4: Matrix / grid -> n m \n n rows of m ints (or char grid)
-  if (tokRows.length >= 3 && tokRows[0].length === 2 && tokRows[0].every((t) => INT_REGEX.test(t))) {
+  if (tokRows.length >= 3 && tokRows[0].length === 2 && tokRows[0].every((t) => isPlainInt64(t))) {
     const n = Number(tokRows[0][0]);
     const m = Number(tokRows[0][1]);
     if (n >= 1 && m >= 1 && tokRows.length === n + 1) {
       const body = tokRows.slice(1);
-      if (body.every((r) => r.length === m && r.every((t) => INT_REGEX.test(t) && isInt64(t)))) {
+      if (body.every((r) => r.length === m && r.every((t) => isPlainInt64(t)))) {
         const allBody = body.flat();
         return {
           params: [
@@ -529,7 +683,7 @@ function inferCaseParams(
     // Graph edge list: n m \n m lines of (u, v)
     if (n >= 1 && m >= 1 && tokRows.length === m + 1) {
       const body = tokRows.slice(1);
-      if (body.every((r) => r.length === 2 && r.every((t) => INT_REGEX.test(t)))) {
+      if (body.every((r) => r.length === 2 && r.every((t) => isPlainInt64(t)))) {
         return {
           params: [
             { name: 'n', type: 'int', readMode: 'scalar' },
@@ -548,7 +702,7 @@ function inferCaseParams(
   }
 
   // Pattern 5: n followed by n strings
-  if (tokRows.length >= 2 && tokRows[0].length === 1 && INT_REGEX.test(tokRows[0][0])) {
+  if (tokRows.length >= 2 && tokRows[0].length === 1 && isPlainInt64(tokRows[0][0])) {
     const n = Number(tokRows[0][0]);
     if (n >= 1 && tokRows.length === n + 1 && tokRows.slice(1).every((r) => r.length === 1)) {
       return {
@@ -564,13 +718,48 @@ function inferCaseParams(
   return null;
 }
 
+function extractSampleCases(sampleInput: string, hasTestCases: boolean): string[][] {
+  const lines = splitNonEmptyLines(sampleInput);
+  if (lines.length === 0) return [];
+  if (!hasTestCases || lines.length < 2) return [lines];
+
+  const t = Number(splitTokens(lines[0])[0]);
+  const rest = lines.slice(1);
+  if (t > 0 && rest.length % t === 0) {
+    const chunk = rest.length / t;
+    const cases: string[][] = [];
+    for (let i = 0; i < Math.min(t, 20); i++) {
+      cases.push(rest.slice(i * chunk, (i + 1) * chunk));
+    }
+    return cases;
+  }
+
+  // Variable-length testcases: inspect first slice safely
+  if (t > 0 && rest.length > 0) {
+    const r0 = splitTokens(rest[0]);
+    if (r0.length === 1 && isPlainInt64(r0[0]) && rest.length >= 2) {
+      const n = Number(r0[0]);
+      const r1 = splitTokens(rest[1]);
+      if (r1.length === n) return [rest.slice(0, 2)];
+      if (r1.length === 1 && (!isPlainInt64(r1[0]) || r1[0].length === n)) return [rest.slice(0, 2)];
+      if (rest.length >= n + 1) return [rest.slice(0, n + 1)];
+    } else if (r0.length === 2 && r0.every((x) => isPlainInt64(x)) && rest.length >= 2) {
+      const n = Number(r0[0]);
+      const r1 = splitTokens(rest[1]);
+      if (r1.length === n) return [rest.slice(0, 2)];
+    }
+  }
+  return [];
+}
+
 /**
  * Automatically infers a LeetCode-style Java `class Solution` method signature
- * from a Codeforces problem's statement & sample testcases.
+ * from a Codeforces problem's statement & ALL sample testcases.
+ * Falls back safely to generic FastScanner `io` mode when samples disagree or are irregular.
  */
 export function inferJavaSignature(problem: ProblemData): JavaSignature {
   const hasTestCases = detectMultiTestCases(problem.rawInputSpecText, problem.samples);
-  const preferLong = inputMentionsLongNumbers(problem.rawInputSpecText);
+  const hints = analyzeInputSpecHints(problem.rawInputSpecText);
 
   const outputInfo = inferOutputType(
     problem.samples.map((s) => s.expectedOutput),
@@ -578,52 +767,51 @@ export function inferJavaSignature(problem: ProblemData): JavaSignature {
     problem.rawOutputSpecText
   );
 
-  // Extract first test case lines from sample 1
+  // Check ALL samples (and all uniform testcases inside multi-testcase samples) and unify types
   if (problem.samples.length > 0) {
-    const s1Lines = splitNonEmptyLines(problem.samples[0].input);
-    let caseLines = s1Lines;
+    let unifiedParams: JavaParamSpec[] | null = null;
+    let reason = '';
+    let incompatible = false;
 
-    if (hasTestCases && s1Lines.length >= 2) {
-      const t = Number(splitTokens(s1Lines[0])[0]);
-      const rest = s1Lines.slice(1);
-      if (t > 0 && rest.length % t === 0) {
-        caseLines = rest.slice(0, rest.length / t);
-      } else if (t > 0 && rest.length > 0) {
-        // Variable-length testcases (e.g., n followed by array of length n)
-        const r0 = splitTokens(rest[0]);
-        if (r0.length === 1 && INT_REGEX.test(r0[0]) && rest.length >= 2) {
-          const n = Number(r0[0]);
-          const r1 = splitTokens(rest[1]);
-          if (r1.length === n) {
-            caseLines = rest.slice(0, 2);
-          } else if (r1.length === 1 && (!INT_REGEX.test(r1[0]) || r1[0].length === n)) {
-            caseLines = rest.slice(0, 2);
-          } else if (rest.length >= n + 1) {
-            caseLines = rest.slice(0, n + 1);
+    for (const sample of problem.samples) {
+      const caseSlices = extractSampleCases(sample.input, hasTestCases);
+      if (caseSlices.length === 0) {
+        incompatible = true;
+        break;
+      }
+      for (const caseLines of caseSlices) {
+        const inferred = inferCaseParams(caseLines, hints);
+        if (!inferred) {
+          incompatible = true;
+          break;
+        }
+        if (!unifiedParams) {
+          unifiedParams = inferred.params;
+          reason = inferred.reason;
+        } else {
+          const merged = unifyParamSpecs(unifiedParams, inferred.params);
+          if (!merged) {
+            incompatible = true;
+            break;
           }
-        } else if (r0.length === 2 && r0.every((x) => INT_REGEX.test(x)) && rest.length >= 2) {
-          const n = Number(r0[0]);
-          const r1 = splitTokens(rest[1]);
-          if (r1.length === n) {
-            caseLines = rest.slice(0, 2);
-          }
+          unifiedParams = merged;
         }
       }
+      if (incompatible) break;
     }
 
-    const inferred = inferCaseParams(caseLines, preferLong);
-    if (inferred) {
+    if (!incompatible && unifiedParams) {
       return {
         methodName: 'solve',
         returnType: outputInfo.returnType,
-        params: inferred.params,
+        params: unifiedParams,
         hasTestCases,
         booleanTrue: outputInfo.booleanTrue,
         booleanFalse: outputInfo.booleanFalse,
         arraySeparator: outputInfo.arraySeparator,
         printArrayLength: false,
         mode: 'method',
-        inferredReason: `${hasTestCases ? 'Multi-testcase (t). ' : 'Single-testcase. '}${inferred.reason}`,
+        inferredReason: `${hasTestCases ? 'Multi-testcase (t). ' : 'Single-testcase. '}${reason}`,
       };
     }
   }

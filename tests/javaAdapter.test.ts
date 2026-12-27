@@ -277,4 +277,96 @@ function makeProblem(partial: Partial<ProblemData>): ProblemData {
   assert.match(full, /in\.nextLong\(\)/);
 }
 
+// 10. 96A Football (binary string with digits only — MUST be String, never int/long!)
+{
+  const p96 = makeProblem({
+    contestId: '96',
+    index: 'A',
+    title: 'A. Football',
+    rawInputSpecText:
+      "The first input line contains a non-empty string consisting of characters '0' and '1', which represents players.",
+    samples: [
+      { id: 's1', name: 'S1', input: '001001', expectedOutput: 'NO', isSample: true },
+      { id: 's2', name: 'S2', input: '1000000001', expectedOutput: 'YES', isSample: true },
+    ],
+  });
+  const sig = inferJavaSignature(p96);
+  assert.equal(sig.mode, 'method');
+  assert.deepEqual(sig.params.map((x) => x.type), ['String']);
+  assert.equal(sig.returnType, 'boolean');
+  assert.equal(sig.booleanTrue, 'YES');
+
+  // Even without statement text, leading-zero sample 1 unifies sample 2 -> String!
+  const p96NoSpec = makeProblem({
+    samples: [
+      { id: 's1', name: 'S1', input: '001001', expectedOutput: 'NO', isSample: true },
+      { id: 's2', name: 'S2', input: '1000000001', expectedOutput: 'YES', isSample: true },
+    ],
+  });
+  assert.deepEqual(inferJavaSignature(p96NoSpec).params.map((x) => x.type), ['String']);
+}
+
+// 11. 43A Football (Sample 1 has n=1 string, Sample 2 has n=5 strings -> MUST unify to int, String[])
+{
+  const p43 = makeProblem({
+    contestId: '43',
+    index: 'A',
+    title: 'A. Football',
+    rawInputSpecText:
+      'The first line contains an integer n (1 <= n <= 100) — the number of lines in the description. Then follow n lines.',
+    samples: [
+      { id: 's1', name: 'S1', input: '1\nABC', expectedOutput: 'ABC', isSample: true },
+      { id: 's2', name: 'S2', input: '5\nA\nABA\nABA\nA\nA', expectedOutput: 'A', isSample: true },
+    ],
+  });
+  const sig = inferJavaSignature(p43);
+  assert.equal(sig.mode, 'method');
+  assert.deepEqual(sig.params.map((x) => x.type), ['int', 'String[]']);
+  assert.equal(sig.returnType, 'String');
+}
+
+// 12. Cross-sample widening: int -> long and leading-zero binary output -> String
+{
+  const pWidenLong = makeProblem({
+    samples: [
+      { id: 's1', name: 'S1', input: '5', expectedOutput: '0010', isSample: true },
+      { id: 's2', name: 'S2', input: '1000000000000', expectedOutput: '0101', isSample: true },
+    ],
+  });
+  const sig = inferJavaSignature(pWidenLong);
+  assert.deepEqual(sig.params.map((x) => x.type), ['long']);
+  assert.equal(sig.returnType, 'String');
+}
+
+// 13. n + digit string & two binary strings on separate lines
+{
+  const pNS = makeProblem({
+    rawInputSpecText: 'The first line contains integer n. The second line contains a binary string s of length n.',
+    samples: [
+      { id: 's1', name: 'S1', input: '1\n0', expectedOutput: '0', isSample: true },
+      { id: 's2', name: 'S2', input: '5\n10110', expectedOutput: '1', isSample: true },
+    ],
+  });
+  assert.deepEqual(inferJavaSignature(pNS).params.map((x) => x.type), ['int', 'String']);
+
+  const pTwoStr = makeProblem({
+    rawInputSpecText: 'Input consists of two strings s and t.',
+    samples: [
+      { id: 's1', name: 'S1', input: '1010\n0101', expectedOutput: '1111', isSample: true },
+    ],
+  });
+  assert.deepEqual(inferJavaSignature(pTwoStr).params.map((x) => x.type), ['String', 'String']);
+}
+
+// 14. Incompatible samples safely fall back to generic io mode instead of wrong signature
+{
+  const pWeird = makeProblem({
+    samples: [
+      { id: 's1', name: 'S1', input: '3', expectedOutput: '1', isSample: true },
+      { id: 's2', name: 'S2', input: '3 4\n1 2\n3 4\n5 6', expectedOutput: '2', isSample: true },
+    ],
+  });
+  assert.equal(inferJavaSignature(pWeird).mode, 'io');
+}
+
 console.log('ALL javaAdapter tests passed!');
